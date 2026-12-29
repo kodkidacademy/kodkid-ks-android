@@ -1,0 +1,7 @@
+{
+  "appId": "com.kunuhastreetsoccer.app",
+  "appName": "Kunuha Street Soccer",
+  "webDir": "dist-app",
+  "backgroundColor": "#16306f",
+  "server": { "androidScheme": "https" }
+}

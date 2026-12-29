@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Kunuha Street Soccer</string>
+    <string name="title_activity_main">Kunuha Street Soccer</string>
+    <string name="package_name">com.kunuhastreetsoccer.app</string>
+    <string name="custom_url_scheme">com.kunuhastreetsoccer.app</string>
+</resources>

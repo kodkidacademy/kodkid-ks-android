@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kunuha Street Soccer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#16306f">
+<meta name="description" content="Game sepak bola jalanan 3D multiplayer. Polisi, koruptor, sampai abang gorengan main bola 4 lawan 4, dan sewaktu-waktu bisa RUSUH!">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="ikon/ikon-64.png" type="image/png">
+<link rel="apple-touch-icon" href="ikon/ikon-192.png">
+<link rel="preload" as="image" href="splash.webp">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="c" aria-label="Kunuha Street Soccer"></canvas>
+
+<div id="tags" aria-hidden="true"></div>
+
+<main id="menu">
+  <section id="panel" class="kain"></section>
+  <section id="pilih" hidden>
+    <div class="papan"><button class="panah" data-nav="-1" data-t-aria="Karakter sebelumnya" aria-label="Karakter sebelumnya">&#8249;</button><div id="plat"></div><button class="panah" data-nav="1" data-t-aria="Karakter berikutnya" aria-label="Karakter berikutnya">&#8250;</button></div>
+    <div id="jejer" role="listbox" data-t-aria="Pilih karakter" aria-label="Pilih karakter"></div>
+  </section>
+</main>
+
+<div id="hud" hidden>
+  <div id="kartu"></div>
+  <div id="papan" hidden><b class="sm">0</b><span class="jam">0:00</span><b class="sb">0</b></div>
+  <div id="amuk" hidden><span data-t="RUSUH!">RUSUH!</span><b>0:30</b></div>
+  <div id="besar" aria-live="polite"></div>
+  <div id="hint"></div>
+  <div id="mash" hidden><b data-t="LEPASKAN DIRI!">LEPASKAN DIRI!</b><span><i></i></span><small data-t="tekan tombol apa saja secepatnya">tekan tombol apa saja secepatnya</small></div>
+  <div id="masuk" hidden><h2></h2><p></p><button id="skip" data-t="Lewati">Lewati</button></div>
+  <div id="kontrol">
+    <div id="joyzone"></div>
+    <div id="joy"><i></i></div>
+    <div id="tombol">
+      <button data-b="t" class="k-t" data-t="Ejek">Ejek</button>
+      <button data-b="s" class="k-s"><em></em><span data-t="Spesial">Spesial</span></button>
+      <button data-b="b" class="k-b" data-t="Jaga">Jaga</button>
+      <button data-b="u" class="k-u" data-t="Sleding">Sleding</button>
+      <button data-b="g" class="k-g" data-t="Minta">Minta</button>
+      <button data-b="a" class="k-a" data-t="Rebut">Rebut</button>
+    </div>
+  </div>
+</div>
+
+<nav id="alat">
+  <button id="bKeluar" hidden data-t-aria="Keluar dari pertandingan" aria-label="Keluar dari pertandingan" data-t="Keluar">Keluar</button>
+  <button id="bSuara" data-t-aria="Suara" aria-label="Suara"></button>
+  <button id="bPenuh" data-t-aria="Layar penuh" aria-label="Layar penuh"></button>
+</nav>
+
+<dialog id="dlg" class="kain"></dialog>
+<div id="toast" role="status"></div>
+<div id="putar"><b data-t="Putar HP-mu">Putar HP-mu</b><span data-t="Lapangan lebih lega dalam posisi mendatar.">Lapangan lebih lega dalam posisi mendatar.</span></div>
+<div id="muat"><img src="splash.webp" alt="Kunuha Street Soccer"><span data-t="Menyiapkan lapangan…">Preparing the pitch…</span></div>
+<script type="module" src="game.js"></script>
+</body>
+</html>
