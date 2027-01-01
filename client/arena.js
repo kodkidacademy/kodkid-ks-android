@@ -29,7 +29,7 @@ const THEME = {
 
 export class Arena {
   constructor(scene, low) {
-    this.scene = scene; this.low = low; this.gelap = false; this.pd = 0; this.sisa = 0; this.t = 0; this.hype = 0.3; this.env = []; this.mats = []; this.anim = []; this.kain = []; scene.fogMode = 2;
+    this.scene = scene; this.low = low; this.t = 0; this.hype = 0.3; this.env = []; this.mats = []; this.anim = []; this.kain = []; scene.fogMode = 2;
     this.lights(); this.lapangan(); this.pagar(); this.gawang(); this.stage(); this.theme('gedung');
   }
   pbr(name, col, rough = 0.8, metal = 0) { const m = new PBRMaterial(name, this.scene); m.albedoColor = typeof col === 'string' ? C(col) : col; m.roughness = rough; m.metallic = metal; m.maxSimultaneousLights = 4; return m; }
@@ -130,7 +130,7 @@ export class Arena {
     const s = this.scene, m = this.pbr('bingkai', '#2a2c38', 0.45), z = 14.9, y = 6.1; this.led = new StandardMaterial('led', s); this.led.disableLighting = true;
     this.tronTex = new DynamicTexture('tron', { width: 1024, height: 512 }, s, true); const tm = new StandardMaterial('tron', s); tm.disableLighting = true; tm.emissiveTexture = this.tronTex; tm.emissiveColor = Color3.Black(); tm.fogEnabled = false; const tr = MeshBuilder.CreatePlane('tron', { width: 8.4, height: 4.2 }, s); tr.position.set(0, y, z - 0.2); tr.material = tm;
     const box = (w, h, d, x, yy, zz, mt = m) => { const b = MeshBuilder.CreateBox('bingkai', { width: w, height: h, depth: d }, s); b.position.set(x, yy, zz); b.material = mt; return b; }; box(8.9, 4.7, 0.3, 0, y, z); for (const x of [-3.6, 3.6]) box(0.3, 4.2, 0.3, x, 2, z); for (const k of [-1, 1]) box(8.9, 0.1, 0.34, 0, y + k * 2.4, z, this.led); this.tron('KUNUHA', 'STREET SOCCER', '#e2312d');
-    const bm = this.beamMat = new StandardMaterial('berkas', s); bm.disableLighting = true; bm.emissiveColor = new Color3(0.55, 0.62, 0.8); bm.alphaMode = 1; bm.backFaceCulling = false; bm.disableDepthWrite = true; bm.fogEnabled = false; this.beams = []; const lamp = new StandardMaterial('lampu', s); lamp.disableLighting = true; lamp.emissiveColor = new Color3(1, 0.97, 0.88); this.lampM = lamp;
+    const bm = this.beamMat = new StandardMaterial('berkas', s); bm.disableLighting = true; bm.emissiveColor = new Color3(0.55, 0.62, 0.8); bm.alphaMode = 1; bm.backFaceCulling = false; bm.disableDepthWrite = true; bm.fogEnabled = false; this.beams = []; const lamp = new StandardMaterial('lampu', s); lamp.disableLighting = true; lamp.emissiveColor = new Color3(1, 0.97, 0.88);
     for (const x of [-12.1, 12.1]) {
       const p = MeshBuilder.CreateCylinder('tiang', { height: 9, diameter: 0.22, tessellation: 10 }, s); p.position.set(x, 4.5, 6.9); p.material = m; const h = box(2.2, 1.1, 0.2, x, 9.1, 6.8); h.rotation.set(0.5, Math.atan2(x, 6), 0); for (let i = 0; i < 6; i++) { const l = MeshBuilder.CreateSphere('lampu', { diameter: 0.34, segments: 6 }, s); l.parent = h; l.position.set(-0.7 + (i % 3) * 0.7, i < 3 ? 0.26 : -0.26, -0.12); l.material = lamp; }
       const c = MeshBuilder.CreateCylinder('berkas', { height: 12, diameterTop: 0.9, diameterBottom: 6, tessellation: 20, cap: 0 }, s); c.setPivotPoint(new Vector3(0, 6, 0)); c.position.set(x, 3, 6.7); c.rotation.set(0.55, 0, x > 0 ? -0.62 : 0.62); c.material = bm; c.isPickable = false; this.beams.push(c);
@@ -141,18 +141,12 @@ export class Arena {
   // ---------- tema: buang latar & penonton lama, bangun yang baru
   theme(id) {
     if (!THEME[id]) id = 'gedung'; if (this.id === id) return; this.id = id; const T = THEME[id], s = this.scene;
-    const mats = new Set(this.mats); for (const m of this.env) { if (m.material) mats.add(m.material); m.dispose(false, false); } for (const m of mats) m.dispose(false, true); this.env = []; this.mats = []; this.anim = []; this.redup = [];
+    const mats = new Set(this.mats); for (const m of this.env) { if (m.material) mats.add(m.material); m.dispose(false, false); } for (const m of mats) m.dispose(false, true); this.env = []; this.mats = []; this.anim = [];
     s.clearColor = new Color4(...T.clear, 1); s.fogDensity = T.dens; s.fogColor = new Color3(...T.fog);
     this.hemi.intensity = T.hemi[0]; this.hemi.diffuse = new Color3(...T.hemi[1]); this.hemi.groundColor = new Color3(...T.hemi[2]);
     this.key.intensity = T.key[0]; this.key.diffuse = new Color3(...T.key[1]); this.rim.intensity = T.rim[0]; this.rim.diffuse = new Color3(...T.rim[1]); this.beamMat.alpha = T.beam;
     const em = (this.em = new StandardMaterial('latar', s)); em.specularColor = Color3.Black(); em.maxSimultaneousLights = 3; this.own(em);
     this.ground(id); this[id](); this.crowd(T); const lantai = ['dapur', 'parkiran', 'desa', 'kantor', 'istana'].includes(id) ? id : ''; if (this.lantai !== lantai) this.cat(lantai);
-  }
-  // listrik padam: lampu sorot, layar, dan bohlam venue meredup; obor, jendela, dan cahaya bulan tetap ada supaya pemain dan bola masih terlihat
-  padam(v) { this.gelap = v; }
-  lampu(dt) {
-    const a = this.gelap ? 1 : 0; if (this.pd === a) return; const T = THEME[this.id]; this.pdT = this.gelap ? Math.min(1, (this.pdT ?? 0) + dt * 2.6) : Math.max(0, (this.pdT ?? 1) - dt * 3.2); let u = this.pdT; if (u > 0 && u < 1) u = Math.min(1, Math.max(0, u + 0.35 * Math.sin(this.t * 47) * (1 - Math.abs(2 * u - 1)))); else this.pd = a; // berkedip saat padam dan menyala
-    const q = (x) => 1 - u * (1 - x); this.hemi.intensity = T.hemi[0] * q(0.4); this.hemi.diffuse.set(lerp(T.hemi[1][0], 0.5, u), lerp(T.hemi[1][1], 0.66, u), 1); this.key.intensity = T.key[0] * q(0.1); this.rim.intensity = T.rim[0] * q(0.95); this.beamMat.alpha = T.beam * q(0); this.tronTex.level = q(0.12); this.lampM.emissiveColor.set(q(0.12), 0.97 * q(0.12), 0.88 * q(0.14)); for (const [m, c] of this.redup) m.emissiveColor.set(c[0] * q(0.1), c[1] * q(0.1), c[2] * q(0.12)); this.sisa = u;
   }
   suasana() { const T = THEME[this.id]; this.rim.diffuse = new Color3(...T.rim[1]); this.led.emissiveColor = C('#e2312d'); } // pulihkan lampu setelah RUSUH
   own(x) { (x.getActiveTextures ? this.mats : this.env).push(x); return x; } // material dibuang terpisah supaya tidak dua kali
@@ -411,7 +405,7 @@ export class Arena {
     this.still('tiangpapan', [-1, 1].flatMap((k) => [2, 8].map((z) => ['cyl', [4.6, 0.14], [k * 19.5, 2.3, z], n0, '#59646c'])));
   }
   desa() { // halaman balai desa malam hari: pendopo joglo, rumah berjendela kuning, sawah bertingkat, obor, lampu hias, kunang-kunang
-    const s = this.scene, low = this.low, n0 = [0, 0, 0], R = this.rand(23), p = [], KAYU = '#6b4527', BAMBU = '#c9a25a', GENTENG = '#a04a2c', GT2 = '#84391f', nyala = (name, col, list, redup) => { const m = new StandardMaterial(name, s); m.disableLighting = true; m.emissiveColor = new Color3(...col); this.own(m); if (redup) this.redup.push([m, col]); return list ? this.still(name, list, m) : m; };
+    const s = this.scene, low = this.low, n0 = [0, 0, 0], R = this.rand(23), p = [], KAYU = '#6b4527', BAMBU = '#c9a25a', GENTENG = '#a04a2c', GT2 = '#84391f', nyala = (name, col, list) => { const m = new StandardMaterial(name, s); m.disableLighting = true; m.emissiveColor = new Color3(...col); this.own(m); return list ? this.still(name, list, m) : m; };
     this.langit('#050a24', '#15245a', '#4a4f86'); this.awan(R, low ? 5 : 8, [0.2, 0.25, 0.44]);
     // bulan purnama dan bintang
     const bm = nyala('bulan', [1, 0.97, 0.82]); bm.fogEnabled = false; const bl = this.own(MeshBuilder.CreateDisc('bulan', { radius: 4.6, tessellation: 40 }, s)); bl.material = bm; bl.position.set(21, 25, 70); bl.isPickable = false; const hm = nyala('halo', [0.5, 0.55, 0.8]); hm.fogEnabled = false; hm.alpha = 0.16; const hl = this.own(MeshBuilder.CreateDisc('halo', { radius: 7.4, tessellation: 40 }, s)); hl.material = hm; hl.position.set(21, 25, 71); hl.isPickable = false;
@@ -426,7 +420,7 @@ export class Arena {
     // rumah warga
     const rumah = (x, z, ry, dinding, atap, k = 1) => { const c = Math.cos(ry), n = Math.sin(ry), at = (u, y, v) => [x + (u * c + v * n) * k, y * k, z + (-u * n + v * c) * k], r = [0, ry, 0], S3 = (a) => a.map((q) => q * k); p.push(['box', S3([5.2, 3, 4]), at(0, 1.7, 0), r, dinding], ['box', S3([5.5, 0.4, 4.3]), at(0, 0.2, 0), r, '#7d756c'], ['cyl', [6.4 * k, 4.9 * k, 4.9 * k, 3], at(0, 4.05, 0), [PI / 2, 0, PI / 2 - ry].map((q, i) => (i === 0 ? 0 : i === 1 ? ry : PI / 2)), atap], ['box', S3([0.95, 2, 0.1]), at(0, 1.4, -2.02), r, KAYU], ['box', S3([5.4, 0.14, 1.7]), at(0, 2.95, -2.8), [0.22, ry, 0], atap]); for (const q of [-2.3, 2.3]) p.push(['cyl', [2.7 * k, 0.14 * k, 0.14 * k, 6], at(q, 1.4, -3.4), n0, BAMBU]); for (const q of [-1.65, 1.65]) jendela.push(['box', S3([0.95, 1, 0.08]), at(q, 1.75, -2.02), r, '#ffffff']); };
     rumah(11.6, 24, 0, '#d9c9a4', GENTENG, 1.25); rumah(20.4, 21.5, 0.35, '#8fb0a4', GT2, 1.15); rumah(3.2, 31, 0, '#c9a98a', GT2, 1.3); rumah(-24.5, 21, -0.5, '#d8b98a', GENTENG, 1.1); rumah(-23.5, 8, -PI / 2, '#b9c4a0', GT2, 1.05); rumah(23.5, 8, PI / 2, '#d9b0a0', GENTENG, 1.05);
-    nyala('jendela', [1, 0.72, 0.32], jendela); nyala('lampion', [1, 0.84, 0.5], hangat, 1);
+    nyala('jendela', [1, 0.72, 0.32], jendela); nyala('lampion', [1, 0.84, 0.5], hangat);
     // pos ronda dengan kentongan besar, tiang listrik, kerbau, dan orang-orangan sawah
     const rx = 21.4, rz = -4.5; for (const a of [-1.3, 1.3]) for (const b of [-1.1, 1.1]) p.push(['cyl', [3.4, 0.16, 0.16, 6], [rx + a, 1.7, rz + b], n0, BAMBU]); p.push(['box', [3, 0.14, 2.6], [rx, 0.9, rz], n0, '#b98b4e'], ['box', [0.1, 1.2, 2.5], [rx + 1.3, 1.5, rz], n0, '#b98b4e'], ['cyl', [1.3, 4.9, 0.3, 4], [rx, 4, rz], [0, PI / 4, 0], '#a98a4e'], ['cyl', [1.25, 0.4, 0.4, 10], [rx - 1.6, 2.3, rz - 0.9], n0, '#8a5a30'], ['box', [0.06, 0.8, 0.08], [rx - 1.79, 2.3, rz - 0.98], n0, '#22160c']);
     for (const x of [-20.8, -7.4, 7.4, 20.8]) p.push(['cyl', [9.6, 0.28, 0.2, 8], [x, 4.8, 17.2], n0, '#5b5f66'], ['box', [1.9, 0.14, 0.14], [x, 9.1, 17.2], n0, '#5b5f66'], ['cyl', [0.9, 0.5, 0.5, 8], [x + 0.35, 8, 17.2], n0, '#8a9098']);
@@ -434,11 +428,11 @@ export class Arena {
     const kerbau = (x, z, ry) => { const c = Math.cos(ry), n = Math.sin(ry), at = (u, y, v) => [x + u * c + v * n, y, z - u * n + v * c], r = [0, ry, 0], K = '#4a4a56'; p.push(['sph', [1.25, 1.25, 2.6, 8], at(0, 1.3, 0), r, K], ['sph', [0.7, 0.75, 1.05, 7], at(0, 1.55, 1.6), r, K], ['box', [0.4, 0.32, 0.3], at(0, 1.35, 2.1), r, '#2e2e38']); for (const k of [-1, 1]) { p.push(['cyl', [0.9, 0.16, 0.03, 6], at(k * 0.68, 1.98, 1.45), [0, ry, -k * 1.15], '#d8cfbc']); for (const v of [-0.85, 0.85]) p.push(['cyl', [0.9, 0.28, 0.24, 6], at(k * 0.38, 0.45, v), n0, K]); } }; kerbau(-20.6, -4.6, 0.9); kerbau(-22.4, -7.6, 1.4);
     for (const [x, y, z] of [[30.8, 2.2, -2], [-28.2, 1.3, 3], [-33, 3.2, 12]]) p.push(['cyl', [2.6, 0.1, 0.1, 5], [x, y + 1.2, z], n0, KAYU], ['box', [2, 0.1, 0.1], [x, y + 1.7, z], [0, 1.3, 0], KAYU], ['cyl', [1, 0.95, 0.5, 7], [x, y + 1.5, z], n0, '#b8432f'], ['sph', [0.5, 0.5, 0.5, 6], [x, y + 2.3, z], n0, '#e0c68a'], ['cyl', [0.34, 1.1, 0.05, 9], [x, y + 2.62, z], n0, '#c9a25a']);
     this.still('desa', p);
-    // obor: api bergoyang, tetap menyala saat listrik padam
+    // obor: api bergoyang
     const titik = [[-19.4, 12.6], [19.4, 12.6], [-19.4, 3], [19.4, 3], [-16.6, 16.4], [16.6, 16.4], [-5.9, 16.4], [5.9, 16.4], [-19.4, -5.6], [18.6, -6.4]]; this.still('obor', titik.flatMap(([x, z]) => [['cyl', [4.6, 0.16, 0.13, 7], [x, 2.3, z], n0, BAMBU], ['cyl', [0.34, 0.2, 0.28, 8], [x, 4.66, z], n0, '#3a2a1a']]));
     const api = [nyala('api1', [1, 0.42, 0.08]), nyala('api2', [1, 0.86, 0.36])].map((m, j) => titik.map(([x, z]) => { const a = this.own(MeshBuilder.CreateCylinder('api', { height: j ? 0.5 : 0.85, diameterBottom: j ? 0.18 : 0.34, diameterTop: 0.01, tessellation: 7 }, s)); a.material = m; a.isPickable = false; a.position.set(x, 5.0, z); a.setPivotPoint(new Vector3(0, j ? -0.25 : -0.42, 0)); return a; })).flat();
     // untaian lampu hias di atas tribun seberang dan sisi lapangan
-    const WARNA = [[1, 0.35, 0.28], [1, 0.82, 0.3], [0.4, 0.95, 0.5], [0.45, 0.7, 1]], untai = WARNA.map(() => []); let n = 0; const gantung = (x0, z0, x1, z1, y, turun, jml) => { for (let i = 0; i <= jml; i++) { const u = i / jml, yy = y - turun * 4 * u * (1 - u); untai[n++ % 4].push(['sph', [0.26, 0.32, 0.26, 5], [lerp(x0, x1, u), yy, lerp(z0, z1, u)], n0, '#ffffff']); } }; gantung(-20.8, 17, -7.4, 17, 7.6, 1, 15); gantung(7.4, 17, 20.8, 17, 7.6, 1, 15); for (const k of [-1, 1]) gantung(k * 20.8, 17, k * 20, -8, 7.2, 1.3, 20); WARNA.forEach((c, i) => nyala('hias' + i, c, untai[i], 1));
+    const WARNA = [[1, 0.35, 0.28], [1, 0.82, 0.3], [0.4, 0.95, 0.5], [0.45, 0.7, 1]], untai = WARNA.map(() => []); let n = 0; const gantung = (x0, z0, x1, z1, y, turun, jml) => { for (let i = 0; i <= jml; i++) { const u = i / jml, yy = y - turun * 4 * u * (1 - u); untai[n++ % 4].push(['sph', [0.26, 0.32, 0.26, 5], [lerp(x0, x1, u), yy, lerp(z0, z1, u)], n0, '#ffffff']); } }; gantung(-20.8, 17, -7.4, 17, 7.6, 1, 15); gantung(7.4, 17, 20.8, 17, 7.6, 1, 15); for (const k of [-1, 1]) gantung(k * 20.8, 17, k * 20, -8, 7.2, 1.3, 20); WARNA.forEach((c, i) => nyala('hias' + i, c, untai[i]));
     // kunang-kunang
     const N = low ? 16 : 34, km = nyala('kunang', [0.85, 1, 0.35]), ku = this.own(this.kit('kunang', [['sph', [0.1, 0.1, 0.1, 4], n0, n0, '#ffffff']], km)), M = new Float32Array(N * 16), kk = Array.from({ length: N }, (_, i) => ({ x: (i % 2 ? 1 : -1) * (14 + R() * 12), y: 3.5 + R() * 4, z: -4 + R() * 24, f: R() * 9 })); ku.thinInstanceSetBuffer('matrix', M, 16, false); ku.alwaysSelectAsActiveMesh = true; let w = 0; const sk = new Vector3(), ps = new Vector3(), q0 = Quaternion.Identity();
     this.anim.push((dt) => { w += dt; api.forEach((a, i) => { const f = i % titik.length, k = 1 + 0.2 * Math.sin(w * 13 + f * 2.1) + 0.12 * Math.sin(w * 21 + f); a.scaling.set(1, k, 1); a.rotation.z = 0.14 * Math.sin(w * 5 + f * 1.7); a.rotation.x = 0.1 * Math.sin(w * 6.3 + f); }); kk.forEach((b, i) => { const k = Math.max(0.01, Math.sin(w * 1.7 + b.f) * 1.1); sk.set(k, k, k); ps.set(b.x + Math.sin(w * 0.5 + b.f) * 1.6, b.y + Math.sin(w * 0.9 + b.f * 2) * 0.7, b.z + Math.cos(w * 0.43 + b.f) * 1.6); Matrix.Compose(sk, q0, ps).copyToArray(M, i * 16); }); ku.thinInstanceBufferUpdated('matrix'); });
@@ -510,7 +504,7 @@ export class Arena {
     for (const g of this.groups) { const a = Math.max(0, Math.sin(this.t * g.sp + g.ph)); g.m.position.y = a * Math.max(0, Math.min(1, this.hype) - 0.25) * 0.28; }
     for (const f of this.flash) { f.t -= dt * (0.5 + this.hype * 2.5); if (f.t < 0) { if (f.p.isEnabled()) { f.p.setEnabled(false); f.t = Math.random() * 2; } else { const q = this.seats[Math.floor(Math.random() * this.seats.length)]; f.p.position.set(q[0], q[1] + 0.95, q[2]); f.p.setEnabled(true); f.t = 0.09; } } }
     this.beams.forEach((b, i) => { b.rotation.x += Math.sin(this.t * 0.6 + i * 1.7) * 0.0006; });
-    this.lampu(dt); for (const f of this.anim) f(dt);
+    for (const f of this.anim) f(dt);
   }
 }
 const paint = (m, c) => { const col = c.r !== undefined ? [c.r, c.g, c.b] : c, n = m.getTotalVertices(), a = new Float32Array(n * 4); for (let i = 0; i < n; i++) a.set([...col, 1], i * 4); m.setVerticesData(VertexBuffer.ColorKind, a); return m; };

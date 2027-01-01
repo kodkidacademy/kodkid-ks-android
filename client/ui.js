@@ -15,6 +15,7 @@ const IC = {
   full: '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>', small: '<svg viewBox="0 0 24 24"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg>',
 };
 // Di komputer pengembang (localhost) semua level, karakter, dan venue terbuka supaya mudah dicoba; buka /#terkunci untuk melihat keadaan pemain browser.
+const tingkat = (n) => tr(n === 2 ? 'Ganas' : n ? 'Normal' : 'Santai'); // nama tingkat bot
 const UJI = !APP && /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.hash !== '#terkunci', SEMUA = LEVEL.map((_, i) => i + 1);
 const GEMBOK = '<svg class="gbk" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0110 0v3h1.500v11h-13V10zm2.500 0h5V7a2.500 2.500 0 00-5 0z" fill="currentColor"/></svg>';
 const VENUE = Object.fromEntries(ARENAS.map((a) => [a[0], a[2]]));
@@ -92,7 +93,7 @@ export class UI {
   petualangan(lv = this.lv) {
     const T = this.tamat(), buka = (n) => levelTerbuka(n, T); if (!lv || !buka(lv)) lv = SEMUA.find((n) => buka(n) && !T.includes(n)) ?? 1; this.lv = lv; const Q = LEVEL[lv - 1], B = CHAR[Q.bos]; this.stage?.(Q.arena);
     this.pan.innerHTML = `<h2>${tr('Tantangan Pejabat')}</h2><p class="lvlket">${tr('Kalahkan tim rahasia di setiap level untuk membuka karakter dan venue mereka.')}</p><div class="lvl">${LEVEL.map((q, i) => { const n = i + 1, b = buka(n); return `<button data-lv="${n}" aria-pressed="${n === lv}" class="${T.includes(n) && !UJI ? 'tmt' : ''}" ${b ? '' : 'disabled'}><i>${b ? n : GEMBOK}</i><span><b>${b ? CHAR[q.bos].name : '???'}</b><small>${b ? tr(VENUE[q.arena]) : tr('Terkunci')}</small></span></button>`; }).join('')}</div>
-      <div class="bos" style="--w:${B.color}"><b>${tr('Level {0}: {1}', lv, B.name)}</b><small>${tr(B.role)}, ${tr(VENUE[Q.arena])}</small><p class="crt">${tr(Q.cerita)}</p><p><b>${tr('Aturan khusus:')}</b> ${tr(Q.aturan)}</p><p><b>${tr('Hadiah:')}</b> ${tr('karakter {0} dan venue {1}', B.name, tr(VENUE[Q.arena]))}</p></div>
+      <div class="bos" style="--w:${B.color}"><b>${tr('Level {0}: {1}', lv, B.name)}</b><small>${tr(B.role)}, ${tr(VENUE[Q.arena])}</small><p class="crt">${tr(Q.cerita)}</p><p><b>${tr('Pertandingan:')}</b> ${tr('{0} menit, lawan {1}, rekan setim {2}', Q.time / 60, tingkat(Q.bot), tingkat(Q.teman))}</p><p><b>${tr('Aturan khusus:')}</b> ${tr(Q.aturan)}</p><p><b>${tr('Hadiah:')}</b> ${tr('karakter {0} dan venue {1}', B.name, tr(VENUE[Q.arena]))}</p></div>
       <div class="kaki baris"><button class="btn p" id="balik" style="flex:.5">${tr('Kembali')}</button><button class="btn m" id="gas">${tr('Mulai Level {0}', lv)}</button></div>`; this.pan.scrollTop = 0;
     this.pan.querySelectorAll('[data-lv]').forEach((b) => { b.onclick = () => this.petualangan(+b.dataset.lv); }); $('#balik').onclick = () => { this.stage?.(this.q.arena); if (this.G.room) this.send({ t: 'leave' }); else this.home(); }; $('#gas').onclick = () => this.mulaiLevel(lv);
   }
@@ -163,7 +164,7 @@ export class UI {
   // ---------- HUD
   startMatch(m) {
     this.intip = null; this.usai = false; this.dlg.close(); $('#menu').hidden = true; $('#hud').hidden = false; $('#bKeluar').hidden = false; document.body.classList.add('main'); $('#besar').innerHTML = ''; document.querySelectorAll('.angkat').forEach((e) => e.remove()); $('#tags').innerHTML = ''; this.pops = []; $('#mash').hidden = true; $('#skip').textContent = tr('Lewati'); $('#kartu').hidden = true; $('#papan').hidden = true; $('#kontrol').style.visibility = 'hidden'; this.jt = this.ht = null;
-    const K = $('#kartu'), kar = (i) => { const p = m.players[i]; return `<div class="krt ${i === m.me ? 'aku' : ''}" style="--w:${TIM[p.team]}"><header><b>${esc(p.name)}</b><em class="kk" hidden></em><small></small>${i === 3 && LEVEL[m.cfg?.lv - 1]?.lipat ? `<em class="x2">x${LEVEL[m.cfg.lv - 1].lipat}</em>` : ''}</header><div class="bar"><u></u><i></i></div><div class="met"><i></i></div>${medali(p.medali)}</div>`; }; K.innerHTML = `<div class="sisi">${[0, 1, 2].map(kar).join('')}</div><span></span><div class="sisi kanan">${[3, 4, 5].map(kar).join('')}</div>`;
+    const K = $('#kartu'), laju = LEVEL[m.cfg?.lv - 1]?.laju ?? [1, 1], kar = (i) => { const p = m.players[i]; return `<div class="krt ${i === m.me ? 'aku' : ''}" style="--w:${TIM[p.team]}"><header><b>${esc(p.name)}</b><em class="kk" hidden></em><small></small>${laju[p.team] !== 1 ? `<em class="x2">x${laju[p.team] === 0.5 ? '½' : laju[p.team]}</em>` : ''}</header><div class="bar"><u></u><i></i></div><div class="met"><i></i></div>${medali(p.medali)}</div>`; }; K.innerHTML = `<div class="sisi">${[0, 1, 2].map(kar).join('')}</div><span></span><div class="sisi kanan">${[3, 4, 5].map(kar).join('')}</div>`;
     this.kr = [...K.querySelectorAll('.krt')].map((e) => ({ e, hp: $('.bar i', e), gh: $('.bar u', e), mt: $('.met i', e), kk: $('.kk', e), sm: $('small', e) }));
     this.tg = m.players.map((p, i) => { const d = document.createElement('div'); d.innerHTML = esc(p.name) + medali(p.medali); d.className = i === m.me ? 'aku' : p.gk ? 'kiper' : ''; d.style.color = p.team ? '#8fc0ff' : '#ff9b94'; $('#tags').append(d); return d; });
   }

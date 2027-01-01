@@ -48,7 +48,7 @@ export class Room {
   }
   setKiper(c, tim, id) { const i = this.slots.findIndex((s) => s?.c === c); if (this.sim || i < 0 || ![0, 1].includes(tim) || !kiperSah(id) || !bolehKarakter(id, c.tamat) || (c !== this.host && (i < 3 ? 0 : 1) !== tim)) return; this.cfg.kiper[tim] = id; this.sync(); } // tamu hanya boleh memilih kiper timnya sendiri
   petualangan(lv) { // Adventure: lawan, venue, dan aturannya ditentukan level; pemain memimpin tim merah bersama dua bot
-    const L = LEVEL[lv - 1]; if (this.sim || this.code || !L) return false; const lawan = [L.bos, ...L.kawal]; Object.assign(this.cfg, { endless: false, time: L.time, level: L.bot, arena: L.arena, target: L.target ?? 0, semangat: L.semangat ?? 0, ributan: L.ributan ?? 0, gelap: L.gelap ?? 0, lipat: L.lipat ?? 1, modal: L.modal ?? [0, 0], kejar: L.kejar ?? 1, teman: L.teman ?? L.bot, lv, kiper: ['acak', L.kiper] });
+    const L = LEVEL[lv - 1]; if (this.sim || this.code || !L) return false; const lawan = [L.bos, ...L.kawal]; Object.assign(this.cfg, { endless: false, time: L.time, level: L.bot, teman: L.teman, arena: L.arena, rusuh: L.rusuh, laju: L.laju, merah: L.merah, bebas: L.bebas, lv, kiper: ['acak', L.kiper] });
     lawan.forEach((id, i) => { this.slots[3 + i] = { bot: true, name: CHAR[id].name, char: id }; }); return true;
   }
   move(c, to) { const i = this.slots.findIndex((s) => s?.c === c); if (this.sim || !(to >= 0 && to < SLOTS) || i < 0 || this.slots[to]?.c) return; [this.slots[i], this.slots[to]] = [this.slots[to], this.slots[i]]; this.sync(); }

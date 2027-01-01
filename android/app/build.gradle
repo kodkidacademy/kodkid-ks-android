@@ -10,10 +10,10 @@ def berkasKunci = rootProject.file('kunci.properties')
 if (berkasKunci.exists()) berkasKunci.withInputStream { kunci.load(it) }
 
 android {
-    namespace = "com.kunuhastreetsoccer.app"
+    namespace = "com.kodkid.kunuhastreetsoccer"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.kunuhastreetsoccer.app"
+        applicationId "com.kodkid.kunuhastreetsoccer"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 2

@@ -1,4 +1,4 @@
-package com.kunuhastreetsoccer.app;
+package com.kodkid.kunuhastreetsoccer;
 
 import android.content.Context;
 import android.content.Intent;

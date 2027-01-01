@@ -70,19 +70,19 @@ async function startMatch(m) {
   });
 }
 function clearMatch() { for (const f of G.f) { for (const r of f.ring) r.dispose(); f.dispose(); } G.f = []; for (const i of G.items.values()) i.dispose(); G.items.clear(); fx.clear(); ui.rusuh(false); }
-function endMatch() { arena.padam(false); G.match = null; G.snap = null; clearMatch(); layar(false); audio.stopMusic(); audio.hush = false; audio.diam(); input.enable(false); ui.endMatch(); G.prevId = null; preview(ui.sel); }
+function endMatch() { G.match = null; G.snap = null; clearMatch(); layar(false); audio.stopMusic(); audio.hush = false; audio.diam(); input.enable(false); ui.endMatch(); G.prevId = null; preview(ui.sel); }
 function onEnd(m) { m.level = G.match?.cfg.level; m.lv = G.match?.cfg.lv; m.tercatat = !!net.host?.tercatat; const players = G.match?.players, me = G.match?.me; endMatch(); if (players) ui.result(m, players, me); if (G.room) ui.room({ ...G.room, play: false }); }
 function onSnap(s) {
   if (!G.match) return; G.snap = s; G.snapAt = performance.now(); if (!G.f.length) return;
   for (const it of s.it) { let m = G.items.get(it[0]); if (!m || m.type !== it[1]) { m?.dispose(); m = props.item(it[1]); m.x = it[2]; m.y = it[3]; m.z = it[4]; G.items.set(it[0], m); } m.row = it; } const ids = new Set(s.it.map((i) => i[0])); for (const [id, m] of G.items) if (!ids.has(id)) { m.dispose(); G.items.delete(id); }
-  fx.sync(s.bl, s.p, props); if (s.ph === 'masuk') { masuk(s); return; } if (s.ph !== G.ph) babak(s.ph, G.ph, s); if (!!s.gl !== arena.gelap) listrik(!!s.gl);
+  fx.sync(s.bl, s.p, props); if (s.ph === 'masuk') { masuk(s); return; } if (s.ph !== G.ph) babak(s.ph, G.ph, s);
   s.f.forEach((r, i) => G.f[i].feed(r, 0)); for (const e of s.e) event(e); ui.hud(s, G.match);
 }
 function babak(ph, old, s) {
   G.ph = ph; if (old === '' || old.startsWith('masuk')) { audio.stopMusic(); audio.hush = false; ui.entrance(null); skor(s); for (const f of G.f) { f.row = null; f.sq = -1; f.setVisible(true); } }
   if (ph === 'siap') { G.focusT = 0; if (old !== 'langgar') ui.big(tr('SIAP…'), 1.3); if (old === 'gol' || old === 'bubar') skor(s); }
 }
-const skor = (s) => arena.tron(`${s.sc[0]} - ${s.sc[1]}`, G.match.cfg.target ? tr('SIAPA CEPAT {0} GOL', G.match.cfg.target) : tr('MERAH  VS  BIRU'), '#1d4fbf');
+const skor = (s) => arena.tron(`${s.sc[0]} - ${s.sc[1]}`, tr('MERAH  VS  BIRU'), '#1d4fbf');
 // perkenalan: kamera menyusuri barisan kedua tim sambil masing-masing pemain bergaya
 function masuk(s) {
   const tim = s.pt < T_MASUK / 2 ? 0 : 1; if (G.ph !== 'masuk' + tim) { const awal = !G.ph.startsWith('masuk'); G.ph = 'masuk' + tim; if (awal) { for (const f of G.f) f.setVisible(true); audio.perkenalan(G.f[G.match.me].id); } audio.react('cheer', 0.9); arena.hype = 1; const l = G.match.players.filter((p) => p.team === tim && !p.gk), k = G.match.players.find((p) => p.team === tim && p.gk); ui.entrance(tim, l, k); arena.tron(tim ? tr('TIM BIRU') : tr('TIM MERAH'), l.map((p) => p.name).join(' · ').toUpperCase(), tim ? '#1d4fbf' : '#e2312d'); audio.say(tr(tim ? 'Tim biru! {0}. Kipernya, {1}!' : 'Inilah tim merah! {0}. Kipernya, {1}!', l.map((p) => p.name).join(', '), k.name), { now: !tim, rate: 1.1 }); for (const x of [-6, 6]) fx.emit('conf', x, 3.4, 2, 30); G.kam = 0; }
@@ -127,6 +127,7 @@ function event(e) {
     case 'tangkap': audio.slap(); if (b >= 0) { ui.dmg(v.x, 2.2, v.z, tr('DITANGKAP!'), 1); audio.react('ooh', 0.6); } break;
     case 'gkspesial': ui.move(nama(a), tr(SPESIAL[v.id].name).toUpperCase(), 1); focus(a, 1.1); gayaEfek(v.id, v.x, v.z, v); fx.emit('spark', v.x, 1.2, v.z, 24); audio.whoosh(1); break; // penyelamatan super memakai efek khas karakternya
     // ---------- pelanggaran & kartu
+    case 'lolos': audio.react('boo', 0.9); ui.big(tr('Wasit diam saja!'), 1.3, 'kecil'); if (b === me) getar([40, 40, 80]); break; // tim yang bebas pelanggaran (level 5)
     case 'langgar': audio.sorak(4.5); audio.react('boo', 1); arena.hype = 1; ui.big(tr('PELANGGARAN!'), 1.3, 'merah'); ui.big(tr('{0} menyapu kaki {1}', nama(a), nama(b)), 1.3, 'kecil'); focus(a, 3.6); if (b === me) getar([40, 40, 80]); audio.say(tr('Pelanggaran!'), { now: true, rate: 1.2 }); break;
     case 'kartu': { const m = b === 2; audio.sorak(2.5); audio.whistle(); audio.react(m ? 'ooh' : 'boo', 0.9); ui.kartu(nama(a), m, c); arena.tron(m ? tr('KARTU MERAH') : tr('KARTU KUNING'), nama(a).toUpperCase(), m ? '#c01510' : '#b98a00'); audio.say(tr(m ? 'Kartu merah! {0} keluar lapangan!' : 'Kartu kuning untuk {0}.', nama(a)), { rate: 1.15 }); if (a === me) getar(m ? 200 : 80); break; }
     case 'bebas': ui.big(tr('TENDANGAN BEBAS'), 1.4, v.info.team === timku() ? 'kecil' : 'kecil merah'); skor(G.snap); break;
@@ -188,8 +189,6 @@ function event(e) {
     case 'slip': audio.whoosh(1); audio.react('ooh', 0.6); break;
   }
 }
-// listrik desa padam dan menyala lagi (Adventure level 3)
-function listrik(mati) { arena.padam(mati); audio.listrik(!mati); if (mati) { ui.big(tr('LISTRIK PADAM!'), 1.5, 'kecil'); audio.react('ooh', 0.8); audio.say(tr('Waduh, listrik padam!'), { rate: 1.2 }); } else audio.react('cheer', 0.5); }
 const lori = (v) => { audio.truk(1.7); audio.telolet(0.15); audio.say(tr('Awas, lori lewat!'), { rate: 1.3, pitch: 0.95 }); G.shake = Math.max(G.shake, 0.2); if (v) ui.dmg(v.x, 3.1, v.z, tr('TELOLET!'), 1); };
 const uang = (v) => { audio.coin(); if (v) for (let q = 0; q < 3; q++) aman(q * 90, () => fx.emit('money', v.x + Math.sin(v.yaw) * (0.8 + q), 1.7, v.z + Math.cos(v.yaw) * (0.8 + q), 26)); };
 const minyak = (v) => { audio.sizzle(); if (v) for (let q = 1; q < 4; q++) fx.emit('oil', v.x + Math.sin(v.yaw) * q * 0.7, 1.2 - q * 0.2, v.z + Math.cos(v.yaw) * q * 0.7, 22); };
@@ -272,7 +271,7 @@ engine.runRenderLoop(() => {
   if (G.match && G.snap && G.snap.ph !== 'masuk') { const i = input.read(), key = `${i.x},${i.z},${i.r},${i.b},${i.h}`; if (i.p.length || key !== sent || now - sentAt > 60) { if (now - sentAt > 15 || i.p.length) { net.input(i); sent = key; sentAt = now; } } }
   if (G.prev) { const f = G.prev; f.pt += dt; if (f.st === 'show' && f.pt > 4.2) showRow(f, 'free'); else if (f.st === 'free' && f.pt > 4 && !f.rahasia) showRow(f, 'show'); f.update(dt, { near: () => null }); if (f.st === 'show' && f.id === 'nasgor') flame(f); }
   for (const f of G.f) { f.update(dt, W); efekPemain(f); const v = f.visible && !!f.row && f.st !== 'keluar' && G.ph !== '' && !G.ph.startsWith('masuk'), own = G.snap?.b[3] === f.idx; for (const r of f.ring) { r.setEnabled(v); r.position.set(f.x, 0.025, f.z); const k = own ? 1.06 + 0.05 * Math.sin(G.time * 9) : 1; r.scaling.x = r.scaling.z = k; } }
-  G.gelap = arena.sisa; if (G.match && G.snap) bola.update(dt, G, (now - G.snapAt) / 1000, fx); barang(dt);
+  if (G.match && G.snap) bola.update(dt, G, (now - G.snapAt) / 1000, fx); barang(dt);
   G.rus += ((G.snap?.ph === 'fight' ? 1 : 0) - G.rus) * Math.min(1, dt * 3); if (G.rus > 0.01) { const p = 0.5 + 0.5 * Math.sin(G.time * 7); arena.led.emissiveColor.set(1, p * 0.1, 0.02); arena.rim.diffuse.set(1, lerp(0.8, 0.2, G.rus), lerp(0.8, 0.12, G.rus)); G.rimOn = true; } else if (G.rimOn) { G.rimOn = false; arena.suasana(); }
   camera(dt); arena.update(dt); fx.update(dt); if (G.ph === 'fight') audio.sorak(0.6); audio.crowd(arena.hype); scene.render(); ui.frame(G, dt);
   // turunkan resolusi otomatis bila perangkat kewalahan: patah ringan (di bawah ~45 fps) sampai 1.45, berat (di bawah ~33 fps) sampai 1.8

@@ -57,7 +57,7 @@ function bolaBot(S, f, dt) {
     if (c.gk) { const k = f.i % 3; go(c.x + (c.team ? -1 : 1) * (4 + k * 1.6), (k - 1) * 3.2, false); return; }
     if (giliran === 0) { // penekan
       const ux = -d * HL - c.x, uz = -c.z, l = Math.hypot(ux, uz) || 1, off = D > 2 ? 0.7 : 0.35; go(c.x + (ux / l) * off + c.vx * 0.2, c.z + (uz / l) * off + c.vz * 0.2, D > 1.3); if (D < 1.4) I.block = R() < 0.6;
-      if (A.t <= 0 && f.cd <= 0) { if (D < 1.1) { A.t = L.react + R() * 0.5; if (R() < L.rebut) f.press.push('a'); } else if (D < 2.1 && I.run && R() < 0.05 + L.rebut * 0.09 && (!S.kotor(f, c) || R() < (f.kuning ? 0.08 : 0.24))) { A.t = 1.6; f.press.push('u'); } else A.t = 0.12; } return; }
+      if (A.t <= 0 && f.cd <= 0) { if (D < 1.1) { A.t = L.react + R() * 0.5; if (R() < L.rebut) f.press.push('a'); } else if (D < 2.1 && I.run && R() < 0.05 + L.rebut * 0.09 && (!S.kotor(f, c) || f.team === S.bebasHukum || R() < (f.kuning || f.team === S.merah ? 0.08 : 0.24))) { A.t = 1.6; f.press.push('u'); } else A.t = 0.12; } return; }
     if (giliran === 1) { const k = 0.42; go(c.x + (-d * HL - c.x) * k, c.z * (1 - k), Math.abs(f.x - c.x) > 4); return; } // menutup jalur ke gawang
     const m = S.lap.filter((o) => o.team !== f.team && !o.gk && o !== c).sort((p, q) => S.dist(p, f) - S.dist(q, f))[0]; if (m) go(m.x - d * 0.9, m.z * 0.88, false); return;
   }
