@@ -1,6 +1,6 @@
 {
   "name": "kunuha-street-soccer",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "Kunuha Street Soccer: game sepak bola jalanan 3D multiplayer (Babylon.js + Node.js + MySQL)",

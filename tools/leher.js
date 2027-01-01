@@ -8,7 +8,7 @@ import { smooth } from '../shared/m3.js';
 
 const CELAH = 0.02; // jarak bersih paling sedikit dari dagu ke kerah (meter). Kepala tetap di tinggi aslinya, dinaikkan hanya bila kurang dari ini
 // warna tutup badan diambil dari baju di titik ini [x, z] relatif sendi kepala; bawaannya tepat di depan leher
-const WARNA = { koruptor: [0.045, 0.05], pegawai: [0.045, 0.05], parkir: [0.12, 0] };
+const WARNA = { koruptor: [0.045, 0.05], pegawai: [0.045, 0.05], parkir: [0.12, 0], kades: [0.085, -0.02], menteri: [0.045, 0.05], presiden: [0.045, 0.05] };
 const KPL = new Set([J.head, J.mouth, J.lids, J.hair]);
 
 // Kulit kepala + leher + dada adalah satu selubung. Selubung itu disalin dua kali: satu untuk kepala, satu untuk badan. Di tiap salinan,

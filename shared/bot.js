@@ -27,7 +27,7 @@ function bolaBot(S, f, dt) {
   const me = b.own === f.i, c = b.own >= 0 ? S.f[b.own] : null, mates = S.lap.filter((o) => o.team === f.team && !o.gk && o !== f), foe = S.nearFoe(f), fd = foe ? S.dist(f, foe) : 99, gx = d * HL;
 
   if (me) { // ---------- menggiring bola
-    const dg = Math.hypot(gx - f.x, f.z), depan = S.lap.filter((o) => o.team !== f.team && !o.gk && (o.x - f.x) * d > -0.4 && S.dist(f, o) < 2.8 && !['fall', 'down', 'kecoh', 'freeze', 'greed', 'makan', 'dizzy'].includes(o.st)), jalur = !S.lap.some((o) => o.team !== f.team && !o.gk && (o.x - f.x) * d > 0.3 && Math.abs(o.z - f.z * (1 - (o.x - f.x) / (gx - f.x || 1))) < 0.45 && S.dist(f, o) < dg);
+    const dg = Math.hypot(gx - f.x, f.z), depan = S.lap.filter((o) => o.team !== f.team && !o.gk && (o.x - f.x) * d > -0.4 && S.dist(f, o) < 2.8 && !['fall', 'down', 'kecoh', 'freeze', 'greed', 'makan', 'hadang', 'rapat', 'dizzy'].includes(o.st)), jalur = !S.lap.some((o) => o.team !== f.team && !o.gk && (o.x - f.x) * d > 0.3 && Math.abs(o.z - f.z * (1 - (o.x - f.x) / (gx - f.x || 1))) < 0.45 && S.dist(f, o) < dg);
     if (A.zt <= 0) { A.zt = 0.7 + R() * 0.9; A.zig = f.z > HW - 1.8 ? -1 : f.z < 1.8 - HW ? 1 : foe && depan.length ? (foe.z > f.z ? -1 : 1) : R() < 0.5 ? -1 : 1; }
     let a = Math.atan2(gx - f.x, -f.z * (dg < 6 ? 1 : 0.35)); if (depan.length) a += (d > 0 ? -1 : 1) * A.zig * 0.75; I.x = Math.sin(a); I.z = Math.cos(a); I.run = f.sta > 25 && R() < L.lari && (fd > 2.2 || dg > 5);
     if (A.t > 0) return; A.t = L.react * (0.6 + R() * 0.8);

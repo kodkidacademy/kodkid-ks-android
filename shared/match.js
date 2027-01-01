@@ -1,29 +1,31 @@
 // Pertandingan sepak bola jalanan 4 lawan 4 (otoritatif, dijalankan server 30x per detik).
 // Babak: masuk -> siap -> main <-> gol, main -> langgar (kartu) -> siap, dan sesekali main -> ricuh -> fight (RUSUH!) -> bubar -> siap.
 import { Fight } from './fight.js';
-import { CHAR } from './characters.js';
+import { CHAR, setara } from './characters.js';
 import { HL, HW, GW, GH, GD, ROOF, BR, GRAV, FIELD, SEPAK, UDARA, REBUT, SLEDING, TEPIS, LINGKAR, KIPER_LV, DUR, ITEMS, T_MASUK, T_SIAP, T_GOL, T_RICUH, T_RUSUH, T_BUBAR, T_LANGGAR, T_KARTU, T_OPER, KAKI, HUKUMAN, RAWAN, JARAK_BEBAS, RUSUH_METER, RUSUH_BONUS } from './moves.js';
 import { TRIK, SPESIAL, speedAt, ballPath, dribble } from './gaya.js';
 import { clamp, lerp, angDiff } from './m3.js';
 
 const HOLD = new Set(['free', 'trik', 'spesial', 'sepak', 'gkpegang', 'gklempar', 'gktepis']); // state yang boleh menguasai bola
 const LAID = new Set(['fall', 'down', 'getup']);
+const PADAM = 8, KELABAKAN = 0.62; // lama listrik padam (detik), dan sisa kemampuan kiper menepis selama gelap
 const PI = Math.PI, sgn = (v) => (v < 0 ? -1 : 1);
 const LEMPAR = ['kursi', 'panci', 'bambu', 'kursi', 'gas']; // barang yang dilempar penonton saat RUSUH
 
 export class Match extends Fight {
   // players: 6 pemain lapangan (0-2 merah, 3-5 biru); keepers: 2 id karakter (selalu dimainkan bot)
-  // target: banyak gol yang langsung mengakhiri pertandingan (Adventure), 0 = tidak dipakai; semangat: isi Bar Gaya bos per detik; ributan: jumlah RUSUH yang pasti terjadi
-  constructor({ endless, time, level = 1, target = 0, semangat = 0, ributan = 0, players, keepers, rnd = Math.random }) {
-    super(); this.endless = !!endless; this.target = target; this.semangat = semangat; this.ributan = ributan; this.rnd = rnd; this.limit = endless ? 0 : time; this.clock = this.limit; this.time = 0; this.main = 0; this.over = 0;
+  // target: banyak gol yang langsung mengakhiri pertandingan (Adventure), 0 = tidak dipakai; semangat: isi Bar Gaya bos per detik; ributan: jumlah RUSUH yang pasti terjadi; gelap: listrik padam kira-kira tiap sekian detik; lipat: Bar Gaya bos terisi sekian kali lebih cepat; modal: skor awal [merah, biru]; kejar: selama tertinggal, Bar Gaya tim merah terisi sekian kali lebih cepat
+  // kekuatan penuh karakter terkuat (Menteri, Presiden) hanya untuk bos level (players[i].bos); selain itu dipakai angka setara-nya
+  constructor({ endless, time, level = 1, target = 0, semangat = 0, ributan = 0, gelap = 0, lipat = 1, modal = [0, 0], kejar = 1, players, keepers, rnd = Math.random }) {
+    super(); this.endless = !!endless; this.target = target; this.semangat = semangat; this.ributan = ributan; this.gelap = gelap; this.lipat = lipat; this.kejar = kejar; this.padam = 0; this.nyala = gelap * 0.8; this.rnd = rnd; this.limit = endless ? 0 : time; this.clock = this.limit; this.time = 0; this.main = 0; this.over = 0;
     this.phase = 'masuk'; this.pt = 0; this.ev = []; this.items = []; this.balls = []; this.puddles = []; this.nid = 1; this.result = null;
-    this.sc = [0, 0]; this.emas = false; this.emasT = 0; this.call = null; this.armed = -1; this.con = 0; this.rusuhN = 0;
+    this.sc = [...modal]; this.emas = false; this.emasT = 0; this.call = null; this.armed = -1; this.con = 0; this.rusuhN = 0;
     this.f = [...players.map((p, i) => this.make(i, p, i < 3 ? 0 : 1)), ...keepers.map((k, t) => this.make(FIELD + t, { char: k, name: CHAR[k].name, bot: true, level }, t, true))];
     this.b = { x: 0, y: BR, z: 0, vx: 0, vy: 0, vz: 0, own: -1, last: -1, as: -1, asT: 0, to: -1, sh: null, wall: 0, id: 0, off: true, net: false, pas: false, mag: -1, toT: 0 };
     this.susun(); this.plan(); this.lineup();
   }
   make(i, p, team, gk = false) {
-    const c = CHAR[p.char]; return { i, char: p.char, c, name: p.name, bot: !!p.bot, level: p.level ?? 1, pw: gk ? 0.85 : 1, team, gk, x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0,
+    const c = p.bos ? CHAR[p.char] : setara(CHAR[p.char]); return { i, char: p.char, c, name: p.name, bot: !!p.bot, level: p.level ?? 1, pw: gk ? 0.85 : 1, team, gk, x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0,
       st: 'free', t: 0, mv: '', p: -1, role: 0, sq: 0, tp: 0, hp: c.hp, max: c.hp, sta: 100, met: 20, item: null, alive: true, inv: 0, face: 'u', combo: 0, comboT: 0, stun: 0, dur: 0,
       fx: { burn: 0, conf: 0, slip: 0, pois: 0 }, lastHit: 9, done: {}, in: { x: 0, z: 0, run: false, block: false, a: false }, press: [], by: -1, cd: 0, gr: 0, sup: 0, sd: 1, lt: '', sv: -1, beat: 0, gasak: 0, siaga: 0, luncur: null, kuning: 0, out: 0, kny: 0,
       stat: { gol: 0, assist: 0, gaya: 0, tepis: 0, rebut: 0, dmg: 0, pins: 0, kos: 0, kuning: 0, merah: 0 } };
@@ -53,11 +55,14 @@ export class Match extends Fight {
 
   // ---------- langkah utama
   step(dt) {
+    const bos = this.lipat > 1 ? this.f[3] : null, m = bos?.met, p = this.phase, L = this.kejar > 1 && this.sc[0] < this.sc[1] ? [0, 1, 2].map((i) => this.f[i].met) : null; this.langkah(dt); if (L && p === this.phase) L.forEach((q, i) => { const f = this.f[i]; if (f.met > q) f.met = Math.min(100, f.met + (f.met - q) * (this.kejar - 1)); }); if (bos && p === this.phase && bos.met > m) bos.met = Math.min(100, bos.met + (bos.met - m) * (this.lipat - 1));
+  }
+  langkah(dt) {
     this.ev.length = 0; this.pt += dt; this.time += dt; const p = this.phase;
-    if (p === 'masuk') { for (const f of this.f) { f.press.length = 0; f.t += dt; } if (this.pt > T_MASUK) this.kickoff(this.rnd() < 0.5 ? 0 : 1); return; }
+    if (p === 'masuk') { for (const f of this.f) { f.press.length = 0; f.t += dt; } if (this.pt > T_MASUK) this.kickoff(this.sc[0] !== this.sc[1] ? (this.sc[0] < this.sc[1] ? 0 : 1) : this.rnd() < 0.5 ? 0 : 1); return; } // yang tertinggal sejak awal memulai bola
     if (p === 'siap') { for (const f of this.f) { f.press.length = 0; f.t += dt; } this.carry(); if (this.pt > T_SIAP) { this.phase = 'main'; this.pt = 0; this.emit('peluit', 1); } return; }
     if (p === 'fight') return this.stepFight(dt);
-    if (p === 'main') this.tickClock(dt);
+    if (p === 'main') this.tickClock(dt); else this.padam = 0;
     if (this.phase !== p) return; // babak berganti di tengah langkah
     if (this.call && (this.call.t -= dt) <= 0) this.call = null;
     for (const f of this.f) { this.tickMain(f, dt); if (this.phase !== p) return; }
@@ -68,6 +73,7 @@ export class Match extends Fight {
     else if (this.phase === 'gol' && this.pt > T_GOL) { if (!this.endless && (this.emas || this.clock <= 0 || this.penuh()) && this.sc[0] !== this.sc[1]) this.finish(); else this.kickoff(this.con); }
   }
   tickClock(dt) {
+    if (this.gelap) { if (this.padam > 0) this.padam -= dt; else if ((this.nyala -= dt) <= 0) { this.nyala = this.gelap * (0.8 + this.rnd() * 0.4); this.padam = PADAM; } }
     this.main += dt; for (const f of this.f) if (f.out > 0 && (f.out -= dt) <= 0) this.kembali(f);
     if (this.next.length && this.main > this.next[0]) { this.armed = Math.max(0, this.armed) + dt; if (this.armed > 11) this.ricuh(-1, -1); if (this.phase !== 'main') return; }
     if (!this.limit) return; if (this.emas) { this.emasT += dt; return; }
@@ -293,16 +299,22 @@ export class Match extends Fight {
     if (f.t >= T.dur) { const o = this.nearFoe(f, 3.6), g = T.gain * 0.75 * (f.lt === f.mv ? 0.5 : 1) * (f.beat ? 1 + 0.35 * (f.beat - 1) : o ? 0.6 : 0.4); f.lt = f.mv; this.style(f, g); f.gr = 0.2; this.emit('gaya', f.i, f.mv, Math.round(g), f.beat); this.set(f, 'free'); }
   }
   k_spesial(f, dt) {
-    const S = SPESIAL[f.mv], b = this.b, t = f.t; if (b.own !== f.i) { this.set(f, 'free'); return; } const [ix, iz, il] = this.input(f); if (il > 0.35 && t > 0.3) f.yaw += clamp(angDiff(Math.atan2(ix, iz), f.yaw), -3.4 * dt, 3.4 * dt);
-    const v = speedAt(S.v, t), side = S.zig && v ? Math.cos(t * 16) * 3.4 : 0, sx = Math.sin(f.yaw), cz = Math.cos(f.yaw); f.vx = sx * v + cz * side; f.vz = cz * v - sx * side; f.x += f.vx * dt; f.z += f.vz * dt; const w = this.bounds(f); if (w && v > 3) f.yaw += clamp(angDiff(Math.atan2(-f.x, -f.z), f.yaw), -8 * dt, 8 * dt);
+    const S = SPESIAL[f.mv], b = this.b, t = f.t; if (b.own !== f.i) { this.set(f, 'free'); return; } const [ix, iz, il] = this.input(f); if (S.karpet) { if (t < S.at) f.yaw += clamp(angDiff(Math.atan2(this.dir(f.team) * HL - f.x, -f.z), f.yaw), -14 * dt, 14 * dt); } else if (il > 0.35 && t > 0.3) f.yaw += clamp(angDiff(Math.atan2(ix, iz), f.yaw), -3.4 * dt, 3.4 * dt);
+    if (S.karpet && t >= S.at && !f.done.k) { const jauh = Math.hypot(this.dir(f.team) * HL - f.x, f.z), K = (f.done.k = { x: f.x, z: f.z, y: f.yaw, l: clamp(jauh - LINGKAR - 0.3, 1.8, 8.6) }); this.emit('karpet', f.i, K.x, K.z, K.y, K.l); } // berhenti tepat sebelum lingkaran kiper
+    const K = f.done.k, v = K && Math.hypot(f.x - K.x, f.z - K.z) > K.l - 0.5 ? 0 : speedAt(S.v, t), side = S.zig && v ? Math.cos(t * 16) * 3.4 : 0, sx = Math.sin(f.yaw), cz = Math.cos(f.yaw); f.vx = sx * v + cz * side; f.vz = cz * v - sx * side; f.x += f.vx * dt; f.z += f.vz * dt; const w = this.bounds(f); if (w && v > 3) f.yaw += clamp(angDiff(Math.atan2(-f.x, -f.z), f.yaw), -8 * dt, 8 * dt);
     if (t >= S.at && this.once(f, 'fx')) this.emit('efek', f.i, f.mv, f.x + sx * 0.6, f.z + cz * 0.6);
-    if (t >= S.at && t < (S.until ?? S.at + 0.08)) for (const o of this.lap) { if (o.team === f.team || o.gk || f.done['e' + o.i] || this.dist(f, o) > S.r || LAID.has(o.st) || (S.until && !this.facing(f, o, 100))) continue; f.done['e' + o.i] = 1; f.beat++; this.kena(f, o, S.eff); }
-    if (t >= S.dur) { f.sup = 6; f.gr = 0.5; if (f.gasak) { this.style(f, f.gasak); f.gasak = 0; } this.emit('siapsuper', f.i, f.beat); this.set(f, 'free'); }
+    if (t >= S.at && t < (S.until ?? S.at + 0.08)) for (const o of this.lap) { if (o.team === f.team || o.gk || f.done['e' + o.i] || LAID.has(o.st) || (K ? !this.diKarpet(K, o, S.r, t - S.at) : this.dist(f, o) > S.r || (S.until && !this.facing(f, o, 100)))) continue; f.done['e' + o.i] = 1; f.beat++; this.kena(f, o, S.eff); }
+    if (t >= S.dur) { f.sup = S.sup ?? 6; f.gr = 0.5; if (f.gasak) { this.style(f, f.gasak); f.gasak = 0; } this.emit('siapsuper', f.i, f.beat); this.set(f, 'free'); }
   }
+  // berdiri di jalur karpet yang sedang tergelar (ujungnya melaju 13 m/s)
+  diKarpet(K, o, lebar, t) { const dx = o.x - K.x, dz = o.z - K.z, sx = Math.sin(K.y), cz = Math.cos(K.y), al = dx * sx + dz * cz; return al > -0.2 && al < Math.min(K.l + 0.3, t * 13) && Math.abs(dx * cz - dz * sx) < lebar; }
   kena(a, o, eff) { // reaksi lawan terhadap gaya spesial
     const ang = Math.atan2(o.x - a.x, o.z - a.z); o.vx = o.vz = 0; o.y = 0;
     if (eff === 'beku') this.set(o, 'freeze', '', 1.9); else if (eff === 'bingung') { o.fx.conf = 3.4; this.set(o, 'dizzy', '', 1.5); } else if (eff === 'suap') this.set(o, 'greed', '', 2.3);
     else if (eff === 'kenyang') { if (this.b.own === o.i) this.lepas(); o.yaw = ang + PI; this.set(o, 'makan', '', DUR.makan); this.emit('ompreng', o.i, a.i); }
+    else if (eff === 'rapat') { if (this.b.own === o.i) this.lepas(); o.yaw = ang + PI; this.set(o, 'rapat', '', DUR.rapat); this.emit('rapat', o.i, a.i); }
+    else if (eff === 'hadang') { if (this.b.own === o.i) this.lepas(); o.yaw = ang + PI; this.set(o, 'hadang', '', DUR.hadang); this.emit('warga', o.i, a.i); }
+    else if (eff === 'minggir') { const K = a.done.k, s = sgn((o.x - K.x) * Math.cos(K.y) - (o.z - K.z) * Math.sin(K.y)) || 1; if (this.b.own === o.i) this.lepas(); this.knock(o, K.y + s * 1.25, 3.6, false); }
     else if (eff === 'mundur') { this.set(o, 'mundur', '', 1.7); o.vx = Math.sin(ang) * 4.2; o.vz = Math.cos(ang) * 4.2; o.yaw = ang + PI; o.pk = a.i; o.md = 0; }
     else if (eff === 'palak') { const m = Math.min(o.met, 35); o.met -= m; a.gasak += m * 0.6; this.set(o, 'freeze', '', 1.7); this.emit('palak', o.i, a.i, Math.round(m)); } else this.knock(o, ang, eff === 'licin' ? 1.8 : 3.4, false);
   }
@@ -325,7 +337,7 @@ export class Match extends Fight {
         }
       } else {
         const c = b.own >= 0 ? this.f[b.own] : null, D = Math.hypot(b.x - f.x, b.z - f.z), area = Math.hypot(b.x - gx, b.z) < LINGKAR, lawan = c && c.team !== f.team; if (!lawan || !area) { f.siaga = 0; f.luncur = null; }
-        if (lawan && area && !LAID.has(c.st) && (f.siaga += dt) > KIPER_LV[f.level].kaget) { if (this.terjang(f, c, D)) return; tx = clamp(c.x + c.vx * 0.15, -HL, HL); tz = c.z + c.vz * 0.15; sp = KIPER_LV[f.level].lari; }
+        if (lawan && area && !LAID.has(c.st) && (f.siaga += dt) > KIPER_LV[f.level].kaget + (this.padam > 0 ? 0.45 : 0)) { if (this.terjang(f, c, D)) return; tx = clamp(c.x + c.vx * 0.15, -HL, HL); tz = c.z + c.vz * 0.15; sp = KIPER_LV[f.level].lari; }
         else if (lawan) { const far = Math.abs(c.x - gx); if (far < 5) tx = gx + d * lerp(1.35, 0.6, clamp((far - 1.5) / 3.5, 0, 1)); }
         else if (!c && area && b.y < 1.9 && f.cd <= 0 && b.mag < 0) { const near = this.lap.some((o) => !o.gk && Math.hypot(o.x - b.x, o.z - b.z) < D - 0.4); if (!near || D < 1.5) { tx = b.x; tz = b.z; sp = 4; } if (D < 0.85 && Math.hypot(b.vx, b.vz) < 8.5) { this.take(f); this.pegang(f); return; } }
       }
@@ -367,7 +379,7 @@ export class Match extends Fight {
   nilaiTepis(f, T, zc, y) { // peluang kiper menepis: jarak, sudut, dan jenis tembakan
     const b = this.b, s = b.sh; f.sv = b.id; let p = [0.74, 0.83, 0.9][f.level] - (Math.abs(zc - f.z) > 0.95 ? 0.16 : 0) - (T < 0.3 && !f.siaga ? 0.18 : 0) + (f.siaga ? [0, 0.04, 0.08][f.level] : 0) - (s?.acro ? 0.12 : 0) - (s?.sup ? 0.3 : 0) - (y > 1.5 ? 0.08 : 0);
     if (this.emas) p *= clamp(1 - (this.emasT - 20) / 80, 0.3, 1); // gol emas: kiper makin lelah supaya laga pasti selesai
-    f.spk = f.met >= 100; if (f.spk) p = s?.sup ? 0.7 : 0.97; return this.rnd() < p;
+    if (this.padam > 0) p *= KELABAKAN; f.spk = f.met >= 100; if (f.spk) p = s?.sup ? 0.7 : 0.97; return this.rnd() < p;
   }
   pegang(f) { f.vx = f.vz = 0; f.hold = 0.8 + this.rnd() * 0.7; this.set(f, 'gkpegang'); }
   k_gktepis(f, dt) {
@@ -431,7 +443,7 @@ export class Match extends Fight {
 
   snapshot() {
     const r = (v) => Math.round(v * 1000) / 1000, b = this.b, fight = this.phase === 'fight';
-    return { T: r(this.clock), t: r(this.time), ph: this.phase, pt: r(this.pt), sc: this.sc, em: this.emas ? 1 : 0, rt: fight ? Math.max(0, Math.ceil(T_RUSUH - this.pt)) : 0,
+    return { T: r(this.clock), t: r(this.time), ph: this.phase, pt: r(this.pt), sc: this.sc, gl: this.padam > 0 ? 1 : 0, em: this.emas ? 1 : 0, rt: fight ? Math.max(0, Math.ceil(T_RUSUH - this.pt)) : 0,
       f: this.f.map((f) => [r(f.x), r(f.y), r(f.z), r(f.yaw), r(f.vx), r(f.vz), f.st, r(f.t), f.mv, f.p, f.sq, f.tp, r(Math.max(0, f.hp)), Math.round(f.sta), Math.round(f.met), f.item ? f.item.id : 0, f.face, f.sd,
         (f.fx.burn > 0 ? 1 : 0) | (f.fx.conf > 0 ? 2 : 0) | 4 | (f.inv > 0 ? 8 : 0) | (f.fx.pois > 0 ? 16 : 0) | (f.sup > 0 ? 32 : 0) | (f.in.block && !fight ? 64 : 0) | (f.spk && f.st === 'gktepis' ? 128 : 0) | (f.kny > 0 ? 256 : 0), f.st === 'pinned' ? r(Math.min(1, f.kick / f.need)) : 0, r(f.stat.dmg), f.stat.gol, Math.round(f.stat.gaya), f.kuning, Math.ceil(f.out)]),
       b: [r(b.x), r(b.y), r(b.z), b.own, r(b.vx), r(b.vy), r(b.vz), (b.sh?.sup ? 1 : 0) | (b.sh?.acro ? 2 : 0) | (b.off ? 4 : 0), b.sh ? b.sh.by : -1],

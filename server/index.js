@@ -33,17 +33,17 @@ const server = http.createServer(async (q, a) => {
 const online = new Map(); let seq = 0; // token perangkat + nickname -> client (nama boleh kembar antar perangkat); seq = id klien untuk perkenalan antar perangkat
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16384 }); // SDP bisa beberapa KB
 wss.on('connection', (ws) => {
-  const say = (o) => ws.readyState === 1 && ws.send(JSON.stringify(o)), c = { id: ++seq, ws, say, name: null, token: '', pid: null, room: null, n: 0, app: false, perangkat: '', medali: [] }; ws.alive = true; const err = (msg) => say({ t: 'err', msg });
+  const say = (o) => ws.readyState === 1 && ws.send(JSON.stringify(o)), c = { id: ++seq, ws, say, name: null, token: '', pid: null, room: null, n: 0, app: false, perangkat: '', medali: [], tamat: [] }; ws.alive = true; const err = (msg) => say({ t: 'err', msg });
   const rate = setInterval(() => { c.n = 0; }, 1000), lepas = (q) => { if (q.kunci && online.get(q.kunci) === q) online.delete(q.kunci); };
   ws.on('pong', () => { ws.alive = true; }); ws.on('error', () => {});
   ws.on('close', () => { clearInterval(rate); putus(c); lepas(c); });
   ws.on('message', async (d, bin) => {
     if (++c.n > 80 || bin) return; let m; try { m = JSON.parse(d); } catch { return; } if (!m || typeof m !== 'object') return;
-    if (m.t !== 'hello') return c.name ? pesan(c, m, db.saveMatch, db.beriMedali) : err('Isi nama dulu.');
+    if (m.t !== 'hello') return c.name ? pesan(c, m, db.saveMatch, db.beriMedali, db.beriTamat) : err('Isi nama dulu.');
     const name = String(m.name || '').replace(/[^\p{L}\p{N} _.-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 12); if (name.length < 2) return err('Nama minimal 2 huruf.'); const token = String(m.token || '').slice(0, 60), key = token ? `${token}|${name.toLowerCase()}` : null, old = key && online.get(key);
     if (old && old !== c) { putus(old); old.ws.close(4001, 'ganti'); } // perangkat yang sama tersambung lagi: sambungan lamanya diganti
-    if (c.name && c.name !== name) { keluar(c); lepas(c); } c.name = name; c.token = token; c.kunci = key; if (key) online.set(key, c); c.pid = null; c.medali = []; c.app = m.app === true && !!token; c.perangkat = createHash('sha256').update(token).digest('hex');
-    const p = await db.login(name), md = p && c.app ? await db.medali(p.id, c.perangkat) : []; if (c.name !== name) return; c.pid = p?.id ?? null; c.medali = md; say({ t: 'me', id: c.id, name, medali: md, stats: p && { wins: p.wins, losses: p.losses, goals: p.goals } });
+    if (c.name && c.name !== name) { keluar(c); lepas(c); } c.name = name; c.token = token; c.kunci = key; if (key) online.set(key, c); c.pid = null; c.medali = []; c.tamat = []; c.app = m.app === true && !!token; c.perangkat = createHash('sha256').update(token).digest('hex');
+    const p = await db.login(name), md = p && c.app ? await db.medali(p.id, c.perangkat) : [], tm = p && c.app ? await db.tamat(p.id, c.perangkat) : []; if (c.name !== name) return; c.pid = p?.id ?? null; c.medali = md; c.tamat = tm ?? []; say({ t: 'me', id: c.id, name, medali: md, tamat: tm, stats: p && { wins: p.wins, losses: p.losses, goals: p.goals } });
   });
 });
 setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(); } }, 10000).unref();

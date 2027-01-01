@@ -20,6 +20,7 @@ export { Skeleton } from '@babylonjs/core/Bones/skeleton.js';
 export { Bone } from '@babylonjs/core/Bones/bone.js';
 export { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
 export { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
+export { FresnelParameters } from '@babylonjs/core/Materials/fresnelParameters.js';
 export { MultiMaterial } from '@babylonjs/core/Materials/multiMaterial.js';
 export { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
 export { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture.js';

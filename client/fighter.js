@@ -8,6 +8,7 @@ import { CHAR } from '../shared/characters.js';
 import { SPESIAL, TRIK } from '../shared/gaya.js';
 import { J } from '../shared/rig.js';
 import { ITEMS } from '../shared/moves.js';
+import { titik, lengkung, PIPIH, JEPIT } from './genggam.js';
 import { clamp, lerp, smooth, angDiff, D2R, qrot, qinv, qmul, qx, qy, qz, qbasis, norm, sub, add, mul, cross, dot } from '../shared/m3.js';
 
 const R2D = 180 / Math.PI, CARRY_BIG = pose(GUARD, { R: [-0.05, -0.22, 0.52, 10, 0, 0, 1, 2], L: [-0.05, -0.22, 0.52, 10, 0, 0, 1, 2] }), CARRY = pose(GUARD, { R: [0.12, -0.25, 0.4, 10, 0, 0, 1, 2] });
@@ -24,10 +25,13 @@ const SP = {
 // cara memegang barang. arah: gagang (sumbu z barang) terhadap dada bila koreografi tidak menentukan [keluar, atas, depan]; atas: sumbu barang yang harus menghadap ke atas
 // ujung: [panjang, sisa jarak ke tanah] supaya tidak amblas ke lapangan; dua: letak tangan kiri di gagang
 // tegak: selalu berdiri lurus (mangkok tidak tumpah, koper menggantung); mulut: digigit di bibir
-const PEGANG = { wajan: { arah: [0, 0.25, 1], atas: 0 }, wajanrata: { arah: [0, 0.1, 1], atas: 0, model: 'wajan' }, ulekan: { arah: [0.1, 0.5, 0.85], atas: 1, dua: 0.12, ujung: [0.66, 0.05] }, cangkul: { arah: [0.1, 0.5, 0.85], atas: 1, dua: 0.24, ujung: [0.95, 0.2] }, suntik: { arah: [0, 0.45, 0.9], atas: 1, ujung: [0.82, 0.02] }, kipas: { arah: [0.15, 1, 0.35] }, sendok: { arah: [-0.75, 0.1, 0.65], atas: 1 },
-  sendoksayur: { arah: [0.15, 0.8, 0.6], atas: 1, ujung: [0.62, 0.05] }, ompreng: { tegak: [-0.02, -0.03, 0.02], arah: [1, 0.25, -0.1] },
-  mangkok: { tegak: [-0.05, -0.04, 0.03], arah: [1, 0.25, -0.1] }, mie: { tegak: [-0.05, -0.035, 0.03], arah: [1, 0.25, -0.1] }, koper: { tegak: [0, 0, 0], gantung: 1 }, peluit: { mulut: 1 } };
-const MAKAN = { L: 'ompreng', R: 'sendok' }, KENYANG = { R: [-0.12, -0.42, 0.3, 40, 0, 0, 0.1, 2], L: [-0.1, -0.36, 0.32, 40, 0, 0, 0.1, 2], sp: -11, bounce: 1 }; // lawan yang kena Ompreng Terbang: makan, lalu berjalan sambil memegangi perut
+const PEGANG = { wajan: { r: 0.015, arah: [0, 0.25, 1], atas: 0 }, wajanrata: { r: 0.015, arah: [0, 0.1, 1], atas: 0, model: 'wajan' }, ulekan: { r: 0.03, arah: [0.1, 0.5, 0.85], atas: 1, dua: 0.12, ujung: [0.66, 0.05] }, cangkul: { r: 0.0225, arah: [0.1, 0.5, 0.85], atas: 1, dua: 0.24, ujung: [0.95, 0.2] }, suntik: { r: 0.038, arah: [0, 0.45, 0.9], atas: 1, ujung: [0.82, 0.02] }, kipas: { r: 0.009, arah: [0.15, 1, 0.35] }, sendok: { r: 0.008, arah: [-0.75, 0.1, 0.65], atas: 1 },
+  sendoksayur: { r: 0.017, arah: [0.15, 0.8, 0.6], atas: 1, ujung: [0.62, 0.05] }, ompreng: { tegak: [-0.02, -0.03, 0.02], arah: [1, 0.25, -0.1] },
+  megafon: { r: 0.021, arah: [0, 1, 0.15], moncong: [0, 0.05, 1] }, map: { jari: JEPIT, arah: [0.2, 0.5, 0.85] }, pulpen: { r: 0.007, arah: [-0.25, -0.75, 0.6], atas: 1 },
+  kentongan: { r: 0.011, gantung: 1, arah: [-1, 0.05, 0.25] }, pentungan: { r: 0.013, arah: [-0.6, 0.45, 0.65], atas: 1 }, uang: { r: 0.033 }, hp: { jari: PIPIH }, hpemas: { jari: PIPIH }, dompet: { jari: PIPIH },
+  mangkok: { tegak: [-0.05, -0.04, 0.03], arah: [1, 0.25, -0.1] }, mie: { tegak: [-0.05, -0.035, 0.03], arah: [1, 0.25, -0.1] }, koper: { r: 0.015, gantung: 1 }, peluit: { mulut: 1 } }, GAGANG = { panci: 0.016, bambu: 0.025 }; // r = jari-jari gagang; jari = lengkung jari khusus untuk barang pipih
+const batasi = (z, h, m) => { const d = clamp(dot(z, h), -1, 1), a = Math.acos(d); if (a <= m) return z; const p = norm(sub(z, mul(h, d))); return add(mul(h, Math.cos(m)), mul(p, Math.sin(m))); }; // arah z, paling jauh m radian dari sumbu genggaman h
+const MAKAN = { L: 'ompreng', R: 'sendok' }, CATAT = { R: 'pulpen' }, KENYANG = { R: [-0.12, -0.42, 0.3, 40, 0, 0, 0.1, 2], L: [-0.1, -0.36, 0.32, 40, 0, 0, 0.1, 2], sp: -11, bounce: 1 }; // lawan yang kena Ompreng Terbang: makan, lalu berjalan sambil memegangi perut
 const noise = (t, s) => Math.sin(t * 1.3 + s) * 0.5 + Math.sin(t * 2.17 + s * 2.3) * 0.3 + Math.sin(t * 3.71 + s * 1.7) * 0.2;
 
 export class Fighter {
@@ -85,7 +89,7 @@ export class Fighter {
       case 'mva': clip = PAIR_A[mv]; g = clip?.g; sp = 'pair'; break;
       case 'mvv': clip = PAIR_V[mv]; sp = 'pair'; break;
       case 'shove': clip = MISC.shove; sp = 'snap'; break;
-      case 'miss': case 'pick': case 'throw': case 'kickout': case 'rebound': case 'freeze': case 'greed': case 'makan': case 'dive': case 'over': clip = MISC[st]; if (['dive', 'over'].includes(st)) sp = 'pair'; break;
+      case 'miss': case 'pick': case 'throw': case 'kickout': case 'rebound': case 'freeze': case 'greed': case 'makan': case 'hadang': case 'rapat': case 'dive': case 'over': clip = MISC[st]; if (['dive', 'over'].includes(st)) sp = 'pair'; break;
       case 'spc': clip = SPC[mv]; sp = 'snap'; break;
       // ---------- sepak bola
       case 'sepak': clip = KICK[mv]; sp = 'snap'; break;
@@ -125,7 +129,7 @@ export class Fighter {
     for (const S of ['R', 'L']) {
       const q = this.grab[S]; let want = 0;
       if (g && o && o.visible) for (const [h, j, a, b] of g) if (h === S && t > a && t < b) { want = 1; q.lawan = true; const w = o.body.world(J[j]), p = this.body.toLocal(w), k = 1 - Math.exp(-30 * dt); if (q.w < 0.05) q.p = p; else for (let i = 0; i < 3; i++) q.p[i] += (p[i] - q.p[i]) * k; }
-      if (dua && S === 'L' && !want && this.tg[26] > 0.85) { const hd = this.body.world(J.handL), P = h.m.position, z = qrot([h.m.rotationQuaternion.x, h.m.rotationQuaternion.y, h.m.rotationQuaternion.z, h.m.rotationQuaternion.w], [0, 0, 1]), p = this.body.toLocal(add([P.x, P.y, P.z], mul(z, dua))), at = this.body.toLocal(hd); if (q.w > 0.05 || Math.hypot(p[0] - at[0], p[1] - at[1], p[2] - at[2]) < 0.5) { want = 0.9; q.lawan = false; q.p = p; } }
+      if (dua && S === 'L' && !want && this.tg[26] > 0.85) { const hd = this.body.world(J.handL), P = h.m.position, z = qrot([h.m.rotationQuaternion.x, h.m.rotationQuaternion.y, h.m.rotationQuaternion.z, h.m.rotationQuaternion.w], [0, 0, 1]), qt = qmul(this.body.q, this.body.sol.wq[J.handL]), c = titik(PEGANG[h.n].r, this.rig.s), p = this.body.toLocal(sub(add([P.x, P.y, P.z], mul(z, dua)), qrot(qt, [-c[0], c[1], 0]))), at = this.body.toLocal(hd); q.sumbu = qrot(qinv(this.body.q), z); if (q.w > 0.05 || Math.hypot(p[0] - at[0], p[1] - at[1], p[2] - at[2]) < 0.5) { want = 0.9; q.lawan = false; q.p = p; } }
       q.w += (want - q.w) * (1 - Math.exp(-(want ? 14 : 18) * dt)); if (q.w < 0.01) q.w = 0;
     }
   }
@@ -203,7 +207,7 @@ export class Fighter {
     else this.mode = 'clip';
     this.finish(dt, sp, vx, vz);
     this.lvx = (this.x - px) / dt; this.lvz = (this.z - pz) / dt;
-    const it = row[15] ? W.item?.(row[15]) : null; this.hold(it, dt); this.equip(this.st === 'makan' ? (this.ct > 0.26 ? MAKAN : null) : this.st === 'spc' ? SPC_PROP[this.mv] : this.st === 'spesial' && this.ct < SPESIAL[this.mv].dur - 0.15 ? SPESIAL[this.mv].prop : this.st === 'seleb' && this.mv === 'utama' ? SHOW[this.id].prop : ['taunt', 'win', 'show'].includes(this.st) && !it ? SHOW[this.id].prop : this.extProp);
+    const it = row[15] ? W.item?.(row[15]) : null; this.hold(it, dt); this.alat = it && !ITEMS[it.type].big ? GAGANG[it.type] ?? 0.015 : 0; this.equip(this.st === 'makan' ? (this.ct > 0.26 ? MAKAN : null) : this.st === 'rapat' ? CATAT : this.st === 'spc' ? SPC_PROP[this.mv] : this.st === 'spesial' && this.ct < SPESIAL[this.mv].dur - 0.15 ? SPESIAL[this.mv].prop : this.st === 'seleb' && this.mv === 'utama' ? SHOW[this.id].prop : ['taunt', 'win', 'show'].includes(this.st) && !it ? SHOW[this.id].prop : this.extProp);
   }
   finish(dt, sp, vx, vz) {
     const { v, d, tg } = this, P = SP[sp], fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
@@ -231,16 +235,21 @@ export class Fighter {
     if (!it) return; const m = it.mesh, big = ITEMS[it.type].big;
     if (big) { // dua tangan: barang memanjang menjauhi bahu
       const a = this.handFrame('R').p, b = this.handFrame('L').p, c = mul(add(a, b), 0.5), sh = mul(add(this.body.world(J.armR), this.body.world(J.armL)), 0.5), Q = qmul(this.body.q, this.body.sol.wq[J.chest]), rt = qrot(Q, [1, 0, 0]); let y = norm(sub(c, sh)); const up = qrot(Q, [0, 1, 0]); y = norm(add(mul(y, 0.75), mul(up, 0.65))); const x = norm(sub(rt, mul(y, dot(rt, y)))), z = cross(x, y), q = qbasis(x, y, z), cc = add(c, mul(y, 0.06)); m.position.set(cc[0], cc[1], cc[2]); m.rotationQuaternion.set(...q);
-    } else { const h = this.handFrame('R'); m.position.set(...h.p); m.rotationQuaternion.set(...h.q); }
+    } else { const h = this.handFrame('R'); this.genggam(h, 'R', GAGANG[it.type] ?? 0.015); m.position.set(...h.p); m.rotationQuaternion.set(...h.q); }
   }
+  // geser titik pegang dari sumbu tangan ke tengah kepalan, untuk gagang berjari-jari r
+  genggam(f, k, r) { const s = this.rig.s, c = titik(r, s); f.p = add(f.p, qrot(f.q, [k === 'R' ? c[0] : -c[0], c[1] + 0.085 * s, 0])); }
   // sesuaikan letak & arah barang di genggaman (lihat PEGANG)
   pegang(h, k, f) {
     const c = PEGANG[h.n]; if (!c) return; const b = this.body, sol = b.sol, x = k === 'R' ? 1 : -1, Q = qmul(b.q, sol.wq[J.chest]);
     if (c.mulut) { // digigit selama tangan ada di mulut, lalu ikut turun dalam genggaman
       const w = smooth((this.v[k === 'R' ? 46 : 54] - 0.35) / 0.45); if (w <= 0) return; const q = qmul(b.q, sol.wq[J.head]), m = add(b.world(J.head), qrot(q, NYATA ? [-0.02, -0.036, b.tubuh.bibir + 0.098] : [-0.02, 0.006, b.tubuh.bibir + 0.092])); if (w > 0.5) f.q = qmul(q, qy(Math.PI)); f.p = add(mul(f.p, 1 - w), mul(m, w)); return;
     }
-    if (c.tegak) { const fw = qrot(Q, [0, 0, 1]), a = Math.atan2(fw[0], fw[2]), o = c.tegak, pm = qrot(f.q, [-0.045 * x, 0, 0]); if (!c.gantung) f.p = add(f.p, pm); f.q = qy(a); f.p = sub(f.p, qrot(f.q, [o[0] * x, o[1], o[2]])); return; }
-    let z = qrot(b.q, sol.arah[k]); if (c.ujung) { const lo = clamp((this.y + c.ujung[1] - f.p[1]) / c.ujung[0], -1, 0.6); if (z[1] < lo) { const r = Math.hypot(z[0], z[2]) || 1, g = Math.sqrt(1 - lo * lo) / r; z = [z[0] * g, lo, z[2] * g]; } } const up = c.atas === undefined ? qrot(f.q, [0, 1, 0]) : [0, 1, 0]; let y = sub(up, mul(z, dot(up, z))); if (dot(y, y) < 0.02) y = sub(qrot(Q, [0, 0, -1]), mul(z, dot(qrot(Q, [0, 0, -1]), z))); y = norm(y);
+    if (c.jari) return; const hz = qrot(f.q, [0, 0, 1]); if (c.r) this.genggam(f, k, c.r);
+    if (c.gantung) { let z = [hz[0], hz[1] * 0.4, hz[2]]; z = norm(z); const X = norm(cross([0, 1, 0], z)); f.q = qbasis(X, cross(z, X), z); return; } // tergantung di jari, selalu tegak
+    if (c.moncong) { const d = qrot(Q, c.moncong), z = norm(sub(d, mul(hz, dot(d, hz)))); f.q = qbasis(cross(hz, z), hz, z); return; } // gagang tegak lurus corongnya
+    if (c.tegak) { const fw = qrot(Q, [0, 0, 1]), a = Math.atan2(fw[0], fw[2]), o = c.tegak, pm = qrot(f.q, [-0.045 * x, 0, 0]); f.p = add(f.p, pm); f.q = qy(a); f.p = sub(f.p, qrot(f.q, [o[0] * x, o[1], o[2]])); return; }
+    let z = sol.jelas[k] > 0.5 ? batasi(qrot(b.q, sol.arah[k]), hz, 0.3) : hz; if (c.ujung) { const lo = clamp((this.y + c.ujung[1] - f.p[1]) / c.ujung[0], -1, 0.6); if (z[1] < lo) { const r = Math.hypot(z[0], z[2]) || 1, g = Math.sqrt(1 - lo * lo) / r; z = [z[0] * g, lo, z[2] * g]; } } const up = c.atas === undefined ? qrot(f.q, [0, 1, 0]) : [0, 1, 0]; let y = sub(up, mul(z, dot(up, z))); if (dot(y, y) < 0.02) y = sub(qrot(Q, [0, 0, -1]), mul(z, dot(qrot(Q, [0, 0, -1]), z))); y = norm(y);
     if (c.atas === undefined) y = norm(sub(qrot(f.q, [0, -1, 0]), mul(z, dot(qrot(f.q, [0, -1, 0]), z)))); f.q = c.atas === 0 ? qbasis(mul(y, x), cross(z, mul(y, x)), z) : qbasis(cross(y, z), y, z);
   }
   // puncak kepala dan arahnya, untuk panci yang menutup kepala
@@ -249,6 +258,8 @@ export class Fighter {
   wajan() { const h = this.held.R; if (!h || PEGANG[h.n]?.atas !== 0) return null; const p = h.m.position, q = h.m.rotationQuaternion; return add([p.x, p.y, p.z], qrot([q.x, q.y, q.z, q.w], [0.05, 0, 0.46])); }
   equip(want) {
     for (const S of ['R', 'L']) this.body.sol.auto[S] = (want && PEGANG[want[S]]?.arah) || null;
+    const s = this.rig.s, dua = want && PEGANG[want.R]?.dua && !this.grab.L.lawan && this.grab.L.w > 0.3 ? PEGANG[want.R].r : 0;
+    for (const S of ['R', 'L']) { const c = want && PEGANG[want[S]], r = c?.r || (S === 'L' && dua) || (S === 'R' && !want && this.alat); this.body.sol.jari[S] = c?.jari || (r ? lengkung(r, s) : null); }
     for (const k in this.held) if (!want || want[k] !== this.held[k].n) { this.held[k].m.dispose(); delete this.held[k]; }
     if (!want) return;
     for (const k in want) {

@@ -13,6 +13,7 @@ Game sepak bola jalanan 3D multiplayer, 4 lawan 4. Babylon.js di browser dan apl
 - **RUSUH!**: sewaktu-waktu pertandingan pecah jadi tawuran 30 detik memakai jurus gulat KW. Jam berhenti dan skor tidak berubah. Tim dengan serangan terbanyak mendapat tambahan Bar Gaya.
 - **Akhir laga**: 3, 5, atau 10 menit. Kalau seri, lanjut gol emas. **Endless** berjalan tanpa batas waktu sampai tuan rumah mengakhirinya.
 - **Medali** (khusus aplikasi Android): menang di Lawan Bot memberi perunggu (Santai), perak (Normal), atau emas (Ganas). Tidak berlaku untuk Endless dan room. Diberikan server dan disimpan di tabel `medals` per nama + perangkat, jadi internet harus menyala saat pertandingan dimulai dan selesai. Pemain lain di room, termasuk yang di browser, ikut melihatnya. Tabelnya dibuat otomatis; skrip manualnya `sql/medali.sql`.
+- **Tantangan Pejabat** (khusus aplikasi Android, di kode disebut Adventure): lima level berurutan melawan karakter rahasia di venue rahasia, masing-masing dengan aturan khusus (`shared/petualangan.js`). Menang membuka level berikutnya, sekaligus karakter dan venue itu untuk Lawan Bot dan room. Wajib internet: kemenangan disimpan server di tabel `level_wins` per nama + perangkat (dibuat otomatis; skrip manualnya `sql/level.sql`), dan iklan tampil setelah tiap level. Di browser, karakter dan venue rahasia tampak terkunci. Khusus di `localhost` semuanya terbuka untuk uji coba; buka `/#terkunci` untuk melihat keadaan pemain browser.
 - **Arena**: Gedung, Gunung, Pantai, atau Acak. Yang berubah hanya latar dan penonton.
 
 ## Kontrol
@@ -78,7 +79,7 @@ Butuh Android Studio (sudah termasuk Java dan SDK).
 - Kepintaran bot: `shared/bot.js`. Kiper: `shared/match.js`, kemampuannya per tingkat di `KIPER_LV` (`shared/moves.js`).
 - Latar arena: `client/arena.js` (`RAMAI` = bagian bangku yang terisi). Rompi tim: `client/rompi.js`.
 - Teks dan bahasa: teks asli berbahasa Indonesia dibungkus `tr('...')`, terjemahannya di `client/bahasa.js`, isi Cara main di `client/bantuan.js`. `npm test` memberi tahu kalau ada teks yang belum diterjemahkan.
-- Ikon dan gambar pembuka: gambar asli di `android/gambar/` (`icon2.jpeg` dan `splash2.jpeg`), versi kecilnya di `public/ikon/`, `public/splash.webp`, dan `android/app/src/main/res/mipmap-*`.
+- Ikon dan gambar pembuka: gambar asli di `android/gambar/` (`icon3.png` dengan lapisan `icon3-depan.png` dan `icon3-latar.png`, serta `splash3.jpg`), versi kecilnya di `public/ikon/`, `public/splash.webp`, dan `android/app/src/main/res/mipmap-*`.
 - Aturan kartu (`KAKI`, `HUKUMAN`, `RAWAN`): `shared/moves.js`.
 - Suara perkenalan tim (`start`), gol (`goal`), dan pengumuman pemenang (`winner`): rekaman asli di `suara-asli/`, yang dipakai game di `public/assets/suara/`.
 - Suara penonton hanya terbuka lewat `audio.sorak(detik)`: kick off pertama, gol, RUSUH, pelanggaran.

@@ -6,7 +6,7 @@ const LYING = new Set(['down', 'pinned']), SAFE = new Set(['mva', 'mvv', 'win', 
 const KENYANG = 4.5; // detik lari melambat setelah menghabiskan ompreng
 const LX = HL - 0.35, LZ = HW - 0.35; // batas pusat badan
 
-const SOLID = new Set(['free', 'block', 'strike', 'hit', 'dizzy', 'taunt', 'miss', 'pick', 'throw', 'greed', 'makan', 'freeze', 'spc', 'whip', 'shove', 'mundur', 'sepak', 'udara', 'rebut', 'kecoh', 'gktepis', 'gkpegang', 'gklempar']);
+const SOLID = new Set(['free', 'block', 'strike', 'hit', 'dizzy', 'taunt', 'miss', 'pick', 'throw', 'greed', 'makan', 'hadang', 'rapat', 'freeze', 'spc', 'whip', 'shove', 'mundur', 'sepak', 'udara', 'rebut', 'kecoh', 'gktepis', 'gkpegang', 'gklempar']);
 
 export class Fight {
   // ---------- aturan dasar: batas lapangan, kawan/lawan. Tidak ada yang tersingkir; yang habis darahnya pingsan sebentar.
@@ -170,6 +170,8 @@ export class Fight {
   st_miss(f, dt) { this.slide(f, dt, 6); if (f.t >= f.dur) this.set(f, 'free'); }
   st_greed(f, dt) { this.slide(f, dt, 8); if (f.t >= f.dur) this.set(f, 'free'); }
   st_makan(f, dt) { this.slide(f, dt, 8); if (f.t >= f.dur) { f.kny = KENYANG; this.emit('kenyang', f.i); this.set(f, 'free'); } } // menghabiskan ompreng, setelah itu perutnya berat
+  st_rapat(f, dt) { f.vx = f.vz = 0; if (f.t >= f.dur) this.set(f, 'free'); } // duduk mencatat hasil rapat
+  st_hadang(f, dt) { f.vx = f.vz = 0; if (f.t >= f.dur) this.set(f, 'free'); } // tertahan dua warga yang membawa bambu
   st_freeze(f, dt) { f.vx = f.vz = 0; if (f.t >= f.dur) this.set(f, 'free'); }
   st_mundur(f, dt) { // dipandu tukang parkir: jalan mundur sampai menabrak tali atau pagar
     f.x += f.vx * dt; f.z += f.vz * dt; f.md += Math.hypot(f.vx, f.vz) * dt; const w = this.bounds(f);
@@ -308,6 +310,29 @@ export class Fight {
         if (o && t > 0.85 && this.once(f, 'j')) { if (this.foe(f, o) && !SAFE.has(o.st)) { if (o.p >= 0) this.release(o); if (o.item) this.drop(o); this.hurt(f, o, 13); this.emit('pancijatuh', o.i, f.i); if (!LYING.has(o.st) && o.st !== 'fall') { o.fx.conf = Math.max(o.fx.conf, 3.6); this.set(o, 'dizzy', '', 2.6); } for (const q of this.f) if (q !== o && this.foe(f, q) && this.dist(o, q) < 1.3) this.strike(f, q, 7, LYING.has(q.st) ? 'down' : 'heavy', 'side'); } else f.done.o = 0; }
         if (o && t > 0.9 && t < 1.35) { f.yaw += clamp(angDiff(Math.atan2(o.x - f.x, o.z - f.z), f.yaw), -10 * dt, 10 * dt); if (this.dist(f, o) > 1.0) go(6.6); }
         if (o && t > 1.4 && this.once(f, 'g') && this.foe(f, o) && this.dist(f, o) < 1.7) { this.hurt(f, o, 12); this.emit('getok', o.i, f.i); if (o.st === 'dizzy') { o.t = 0; o.dur = 1.9; } }
+        break;
+      }
+      case 'menteri': { // enam bundel berkas berjatuhan bergantian ke arah lawan, ditutup satu lemari arsip; bayangannya tampak setengah detik sebelumnya
+        const B = (f.done.b ??= []); if (t < 0.45) aim(9);
+        for (let k = 0; k < 7; k++) if (t > 0.5 + k * 0.16 + (k > 5 ? 0.14 : 0) && this.once(f, 'b' + k)) {
+          const L = this.f.filter((q) => this.foe(f, q) && !SAFE.has(q.st) && this.dist(f, q) < 7).sort((p, q) => this.dist(f, p) - this.dist(f, q)), besar = k > 5, q = besar ? L[0] : L[k % L.length], a = this.rnd() * 6.28, j = besar ? 0.15 : 0.45;
+          let x = clamp(q ? q.x + q.vx * 0.3 + Math.sin(a) * j : f.x + Math.sin(f.yaw) * 2.4 + Math.sin(a) * 1.6, -LX, LX), z = clamp(q ? q.z + q.vz * 0.3 + Math.cos(a) * j : f.z + Math.cos(f.yaw) * 2.4 + Math.cos(a) * 1.6, -LZ, LZ); const jr = Math.hypot(x - f.x, z - f.z), mn = besar ? 1.05 : 0.75; if (jr < mn) { const w = jr > 0.05 ? Math.atan2(x - f.x, z - f.z) : f.yaw; x = clamp(f.x + Math.sin(w) * mn, -LX, LX); z = clamp(f.z + Math.cos(w) * mn, -LZ, LZ); } B.push({ t: t + 0.5, x, z, besar }); this.emit('berkas', f.i, x, z, besar ? 1 : 0);
+        }
+        for (const h of B) if (!h.ok && t > h.t) { h.ok = 1; for (const q of this.f) { const d = Math.hypot(q.x - h.x, q.z - h.z); if (this.foe(f, q) && !SAFE.has(q.st) && d < (h.besar ? 1.2 : 0.8)) this.strike(f, q, h.besar ? 15 : 6, LYING.has(q.st) ? 'down' : h.besar ? 'launch' : 'heavy', 'head', 0.8); } }
+        break;
+      }
+      case 'presiden': { // empat pengawal berlari bergantian menyerbu lawan terdekat lalu membantingnya; Tangkis masih bisa menahannya
+        const B = (f.done.b ??= []); if (t < 0.4) aim(9);
+        for (let k = 0; k < 4; k++) if (t > 0.4 + k * 0.2 && this.once(f, 'b' + k)) { const L = this.f.filter((q) => this.foe(f, q) && !SAFE.has(q.st) && this.dist(f, q) < 9).sort((p, q) => this.dist(f, p) - this.dist(f, q)), q = L[k % (L.length || 1)]; B.push({ t: t + 0.62, i: q ? q.i : -1 }); this.emit('kawal', f.i, q ? q.i : -1, k); }
+        for (const h of B) if (!h.ok && t > h.t) { h.ok = 1; const q = this.f[h.i]; if (q && this.foe(f, q) && !SAFE.has(q.st)) { if (q.p >= 0) this.release(q); const rebah = LYING.has(q.st); this.strike(f, q, rebah ? 7 : 12, rebah ? 'down' : 'launch', 'gut', 0.85); } }
+        break;
+      }
+      case 'kades': { // stempel raksasa membayangi lawan terdekat, lalu jatuh di tempat ia berada sesaat sebelumnya: yang lincah masih bisa menghindar
+        const o = this.f[f.done.o - 1]; if (t < 0.5) aim(9);
+        if (t > 0.4 && this.once(f, 'p')) { const q = this.nearest(f, (x) => !SAFE.has(x.st) && !LYING.has(x.st) && this.facing(f, x, 110), 6.5); f.done.o = q ? q.i + 1 : 0; f.wx = q ? q.x : f.x + Math.sin(f.yaw) * 2; f.wz = q ? q.z : f.z + Math.cos(f.yaw) * 2; this.emit('stempel', f.i, q ? q.i : -1, f.wx, f.wz); }
+        if (o && t > 0.4 && t < 0.86 && !SAFE.has(o.st)) { f.wx = o.x; f.wz = o.z; }
+        if (t > 0.94 && this.once(f, 'j')) this.emit('sah', f.i, f.wx, f.wz);
+        if (t > 1.04 && this.once(f, 'g')) for (const q of this.f) { const d = Math.hypot(q.x - f.wx, q.z - f.wz); if (!this.foe(f, q) || d > 1.5 || SAFE.has(q.st)) continue; if (q.st === 'block') this.set(q, 'free'); if (this.strike(f, q, d < 0.9 ? 24 : 13, LYING.has(q.st) ? 'down' : 'launch', 'head', 0.9) && d < 0.9) q.vx = q.vz = 0; }
         break;
       }
       case 'pegawai': { if (t < 0.45) { const o = aim(10); if (o && this.dist(f, o) > 0.95) go(6); } else if (t < 1.8) { aim(5); const k = Math.floor((t - 0.45) / 0.13); if (this.once(f, 'p' + k)) this.area(f, 1.4, 70, (o) => { this.strike(f, o, 2.1, LYING.has(o.st) ? 'down' : 'light', k % 2 ? 'head' : 'gut'); if (o.st === 'hit') { o.dur = 0.5; o.vx *= 0.3; o.vz *= 0.3; } o.stun = 0; }); } else if (t > 1.95 && this.once(f, 'u')) this.area(f, 1.6, 75, (o) => this.strike(f, o, 11, LYING.has(o.st) ? 'down' : 'launch', 'chin', 1.15)); break; }

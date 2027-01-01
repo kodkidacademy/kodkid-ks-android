@@ -1,9 +1,10 @@
 // Pose = 59 kanal angka. Tangan & kaki diatur lewat posisi target (IK), bukan sudut sendi,
 // supaya gerakan membentuk busur alami dan bisa dihaluskan dengan pegas.
 import { J, JOINTS, PARENT } from '../shared/rig.js';
-import { D2R, add, sub, mul, dot, cross, len, norm, clamp, qmul, qinv, qrot, qx, qy, qz, qypr, qaxis, qbasis, smooth, lerp } from '../shared/m3.js';
+import { D2R, add, sub, mul, dot, cross, len, norm, clamp, qmul, qinv, qrot, qx, qy, qz, qypr, qaxis, qbasis, qnlerp, smooth, lerp } from '../shared/m3.js';
 import { dorong } from './tubuh.js';
 import { ruang } from './leher.js';
+import { kosong } from './genggam.js';
 
 export const N = 59;
 export const CH = { HX: 0, HY: 1, HZ: 2, HP: 3, HW: 4, HR: 5, SP: 6, SY: 7, SR: 8, NP: 9, NY: 10, NR: 11, R: 12, L: 20, RF: 28, LF: 34, MO: 40, EY: 41, FF: 42 };
@@ -53,7 +54,7 @@ const sendiKaki = (q) => { // [rotasi yang mungkin, kelebihan tekuk ke atas yang
 };
 
 // hasil: lq (rotasi lokal), wp/wq (posisi & rotasi ruang root)
-const TITIK = [[0.4, 0.045], [0.75, 0.042], [1, 0.038]], PUTAR = [0, 0.2, 0.4, 0.6, 0.8, 1]; // [letak di lengan bawah, jari-jari]
+const TULJ = ['fing', 'ruas', 'ujung', 'jemp', 'kuku'], TITIK = [[0.4, 0.045], [0.75, 0.042], [1, 0.038]], PUTAR = [0, 0.2, 0.4, 0.6, 0.8, 1]; // [letak di lengan bawah, jari-jari]
 export function makeSolver(rig, tubuh) {
   const lq = JOINTS.map(() => [0, 0, 0, 1]), wq = JOINTS.map(() => [0, 0, 0, 1]), wp = JOINTS.map(() => [0, 0, 0]), hip = [0, 0, 0], s = rig.s;
   const fk = (i) => { const p = PARENT[i]; wp[i] = add(wp[p], qrot(wq[p], rig.off[i])); wq[i] = qmul(wq[p], lq[i]); };
@@ -113,13 +114,13 @@ export function makeSolver(rig, tubuh) {
       lq[fo] = qx(-m.flex); fk(fo);
       const w = m.w, T0 = qrot(wq[fo], qrot(qy(x * c[o + 5] * D2R), [0, 0, 1])), au = auto[S], ca = [c[a0] * x, c[a0 + 1], c[a0 + 2]], cw = clamp(len(ca), 0, 1), naik = smooth((dot(w, qrot(Q, [0, 1, 0])) - 0.3) / 0.45) * (1 - clamp(Math.abs(c[o + 5]) / 40, 0, 1));
       let des = [-x, 0.1, -0.05], dw = naik; if (au) { des = [au[0] * x, au[1], au[2]]; dw = 1; } if (cw > 0) { const n = norm(ca); des = norm(add(mul(norm(des), (1 - cw) * dw), mul(n, cw))); dw = Math.max(dw, cw); } dw *= 1 - gw;
-      const D = norm(qrot(Q, des)), al = dot(D, w), pr = sub(D, mul(w, al)), pl = len(pr); let rol = 0;
+      let D = norm(qrot(Q, des)); const ikat = gw > 0.02 && g.sumbu && !g.lawan; if (ikat) { D = norm(add(mul(D, 1 - gw), mul(g.sumbu, gw))); dw = Math.max(dw, gw); } const al = dot(D, w), pr = sub(D, mul(w, al)), pl = len(pr); let rol = 0;
       if (dw > 0 && pl > 1e-3) { const n = mul(pr, 1 / pl); rol = clamp(Math.atan2(-dot(cross(T0, n), w), dot(T0, n)), -2.4, 2.4) * dw * smooth(pl / 0.3); }
-      const tw = (x * c[o + 5] * D2R + rol) * 0.5, eksplisit = au ? 1 : cw, miring = lerp(c[o + 4] * D2R, clamp(Math.atan2(al, pl), -0.6, 0.75), eksplisit);
+      const tw = (x * c[o + 5] * D2R + rol) * 0.5, eksplisit = au ? 1 : Math.max(cw, ikat ? gw : 0), miring = lerp(c[o + 4] * D2R, clamp(Math.atan2(al, pl), -0.6, 0.75), eksplisit);
       api.arah[S] = D; api.jelas[S] = eksplisit;
       lq[fo] = qmul(qx(-m.flex), qy(tw)); fk(fo);
       lq[ha] = qmul(qmul(qy(tw), qx(miring)), qz(x * c[a0 + 3] * D2R)); fk(ha);
-      lq[fi] = qz(-x * clamp(c[o + 6], -0.1, 1.15) * 1.75); fk(fi);
+      const jt = jari5[S] || kosong(clamp(c[o + 6], -0.1, 1.1), tmpJ), jk = jkini[S], lj = jk ? 0.35 : 1, jr = jk || (jkini[S] = [0, 0, 0, 0, 0]); for (let i = 0; i < 5; i++) { jr[i] += (jt[i] - jr[i]) * lj; lq[i ? J[TULJ[i] + S] : fi] = qz(-x * jr[i]); } fk(fi); // jari melingkari barang, atau mengepal sesuai kanal genggam
     }
     for (let k = 0; k < 2; k++) {
       const x = k ? -1 : 1, o = k ? 34 : 28, S = k ? 'L' : 'R', th = J['thigh' + S], sh = J['shin' + S], fo = J['foot' + S];
@@ -130,7 +131,8 @@ export function makeSolver(rig, tubuh) {
       let kaki = null;
       for (let it = 0; it < 2; it++) {
         const m = limb(r, t, ikut(turun, norm(sub(t, r)), pole), rig.thigh, rig.shin, 0.22 * s), y = mul(m.u, -1);
-        setW(th, qbasis(cross(y, m.pp), y, m.pp)); lq[sh] = qx(m.flex); fk(sh);
+        setW(th, qbasis(cross(y, m.pp), y, m.pp)); { const d = qrot(qinv(wq[0]), m.u), n = Math.hypot(d[1], d[2]), zk = n > 0.1 ? [0, d[2] / n, -d[1] / n] : [0, 0, 1], yk = mul(d, -1), A = qbasis(norm(cross(yk, zk)), yk, norm(cross(cross(yk, zk), yk))), w = 1 - d[1], l = Math.hypot(d[2], w, d[0]), B = l > 0.05 ? [-d[2] / l, 0, d[0] / l, w / l] : [1, 0, 0, 0], k = smooth((Math.abs(d[0]) - 0.3) / 0.35); lq[J['kain' + S]] = k ? qnlerp(A, B, k) : A; } // kain selalu menghadap depan-atas, tidak ikut berpuntir; paha yang terbuka ke samping memakai ayunan terpendek
+        lq[sh] = qx(m.flex); fk(sh);
         kaki = sendiKaki(qmul(qinv(wq[sh]), injak)); if (it || ff > 0.5 || kaki[1] < 0.02 || c[o + 1] > 0.05) break;
         t[1] += 0.13 * s * Math.sin(Math.min(1.2, kaki[1])); // jongkok dalam: tumit terangkat, ujung kaki tetap di lantai
       }
@@ -141,6 +143,6 @@ export function makeSolver(rig, tubuh) {
     lq[J.lids] = qx(clamp(c[41], -0.2, 1) * 1.0);
     return api;
   }
-  const lalu = { R: null, L: null }, putar = { R: null, L: null }, geserLalu = { R: null, L: null }, auto = { R: null, L: null }, api = { lq, wp, wq, hip, solve, auto, arah: { R: [0, 0, 1], L: [0, 0, 1] }, jelas: { R: 0, L: 0 } };
+  const lalu = { R: null, L: null }, putar = { R: null, L: null }, geserLalu = { R: null, L: null }, auto = { R: null, L: null }, jari5 = { R: null, L: null }, jkini = { R: null, L: null }, tmpJ = [0, 0, 0, 0, 0], api = { lq, wp, wq, hip, solve, auto, jari: jari5, arah: { R: [0, 0, 1], L: [0, 0, 1] }, jelas: { R: 0, L: 0 } };
   return api;
 }

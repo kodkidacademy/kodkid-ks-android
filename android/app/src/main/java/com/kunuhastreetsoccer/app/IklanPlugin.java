@@ -95,6 +95,7 @@ public class IklanPlugin extends Plugin {
         });
     }
 
+    /** Jawabannya dikirim setelah iklan ditutup (atau langsung kalau tidak ada), supaya pertandingan berikutnya tidak tertutup iklan. */
     @PluginMethod
     public void tampil(PluginCall call) {
         getActivity().runOnUiThread(() -> {
@@ -102,21 +103,23 @@ public class IklanPlugin extends Plugin {
             iklan = null;
             if (ad == null || SystemClock.elapsedRealtime() - dimuat >= BASI) {
                 muat();
+                call.resolve();
             } else {
                 ad.setFullScreenContentCallback(new FullScreenContentCallback() {
                     @Override
                     public void onAdDismissedFullScreenContent() {
                         muat();
+                        call.resolve();
                     }
 
                     @Override
                     public void onAdFailedToShowFullScreenContent(AdError galat) {
                         muat();
+                        call.resolve();
                     }
                 });
                 ad.show(getActivity());
             }
-            call.resolve();
         });
     }
 

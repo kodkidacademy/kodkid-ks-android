@@ -36,7 +36,7 @@ export const CHARS = [
     body: { h: 1.74, fat: 0.15, muscle: 0.35, shoulder: 1.02 },
     special: 'Tancap Gas', desc: 'Naik motor dan melindas siapa pun yang ada di jalur.',
     moves: ['cutter', 'suplex', 'choke'], gait: { wide: 0.02, sway: 0.9, bounce: 1.2, lean: 3, arms: 1 } },
-  { id: 'pegawai', name: 'Mas Gajian', role: 'Pegawai Miskin Gondrong', hp: 88, power: 0.95, speed: 1.16, color: '#7f8fb8',
+  { id: 'pegawai', name: 'Mas Gajian', role: 'Pegawai Miskin', hp: 88, power: 0.95, speed: 1.16, color: '#7f8fb8',
     body: { h: 1.78, fat: -0.12, muscle: -0.1, shoulder: 0.9, hipW: 0.94 },
     special: 'Amukan Tanggal Tua', desc: 'Stres menumpuk, meledak jadi rentetan pukulan.',
     moves: ['cutter', 'german', 'ddt'], gait: { wide: 0.0, sway: 0.8, bounce: 1.0, lean: 10, arms: 0.8 } },
@@ -69,8 +69,21 @@ export const CHARS = [
     body: { h: 1.8, fat: 0.5, muscle: 0.8, shoulder: 1.15, hipW: 1.06 },
     special: 'Lori Ngebut', desc: 'Naik lori Dapur Gizi, ngebut menabrak siapa pun di jalurnya.',
     moves: ['pile', 'slam', 'suplex'], gait: { wide: 0.05, sway: 1.6, bounce: 0.9, lean: -4, arms: 1.2 } },
+  { id: 'kades', name: 'Om Kades', role: 'Kepala Desa', hp: 110, power: 1.06, speed: 1.05, color: '#b8762a', rahasia: 1,
+    body: { h: 1.7, fat: 0.55, muscle: 0.2, shoulder: 1.04, hipW: 1.06 },
+    special: 'Stempel Desa', desc: 'Stempel raksasa jatuh dari langit dan mengesahkan lawan sampai gepeng.',
+    moves: ['suplex', 'ddt', 'slam'], gait: { wide: 0.04, sway: 1.3, bounce: 1.0, lean: -6, arms: 0.8 } },
+  { id: 'menteri', name: 'Bung Menteri', role: 'Menteri Serba Cepat', hp: 118, power: 1.15, speed: 1.1, color: '#2c5496', rahasia: 1, setara: { hp: 108, power: 1.06, speed: 1.05 },
+    body: { h: 1.82, fat: 0.15, muscle: 0.5, shoulder: 1.12, hipW: 1.0 },
+    special: 'Hujan Berkas', desc: 'Tumpukan berkas dan lemari arsip berjatuhan dari langit menimpa lawan.',
+    moves: ['german', 'suplex', 'cutter'], gait: { wide: 0.02, sway: 0.7, bounce: 1.0, lean: -2, arms: 1.1 } },
+  { id: 'presiden', name: 'Pak Presiden', role: 'Presiden Paling Lincah', hp: 128, power: 1.2, speed: 1.16, color: '#d9a72c', rahasia: 1, setara: { hp: 110, power: 1.07, speed: 1.06 },
+    body: { h: 1.74, fat: 0.6, muscle: 0.35, shoulder: 1.1, hipW: 1.07 },
+    special: 'Pasukan Pengawal', desc: 'Empat pengawal berkacamata hitam menyerbu dan membanting lawan satu per satu.',
+    moves: ['choke', 'suplex', 'pile'], gait: { wide: 0.05, sway: 1.1, bounce: 1.0, lean: -6, arms: 1.0 } },
 ];
 export const CHAR = Object.fromEntries(CHARS.map((c) => [c.id, c]));
+export const setara = (c) => (c.setara ? { ...c, ...c.setara } : c); // kekuatan saat dipakai pemain; angka penuh hanya untuk bos level
 // Tempelan teks di baju (atlas digambar client). [teks, warna teks, warna latar|null, warna garis|null]
 export const DECALS = {
   polisi: [['POLISI', '#f5d442', null, null], ['BUNCIT', '#f3f0e2', '#2b2417', '#c9a227']],
@@ -90,4 +103,7 @@ export const DECALS = {
   sultan: [['CUAN', '#d4af37', null, '#1a1a1a']],
   koki: [['DAPUR GIZI', '#ffffff', null, '#0f5a2e']],
   lori: [['BANG LORI', '#ffd23c', null, '#1a1210']],
+  kades: [['OM KADES', '#fff3d0', null, '#3a1c0c'], ['SIAP MELAYANI', '#ffd98a', null, null]],
+  menteri: [['BUNG MENTERI', '#ffffff', null, '#16284c'], ['MENTERI', '#16284c', '#ffffff', '#d9a72c']],
+  presiden: [['PAK PRESIDEN', '#b3192b', null, '#ffffff'], ['PRESIDEN', '#ffffff', '#b3192b', '#d9a72c']],
 };

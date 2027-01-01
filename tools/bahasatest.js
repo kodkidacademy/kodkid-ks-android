@@ -19,7 +19,7 @@ for (const f of ['client/main.js', 'client/ui.js']) {
   for (const [, t] of s.matchAll(/toast\('((?:[^'\\]|\\.)*)'/g)) butuh(t, f);
 }
 const ui = baca('client/ui.js'); for (const [, blok] of ui.matchAll(/\b(?:L|u) = ([^;]+);/g)) for (const [, t] of blok.matchAll(LIT)) butuh(t, 'label tombol');
-for (const [, t] of baca('client/jaringan.js').matchAll(/(?:toast\(|msg: |GAGAL = |\?\? |\? )'([^']{8,})'/g)) butuh(t, 'client/jaringan.js');
+for (const [, t] of baca('client/jaringan.js').matchAll(/(?:toast\(|msg: |GAGAL = |LAMA = |\?\? |\? )'([^']{8,})'/g)) butuh(t, 'client/jaringan.js');
 for (const f of ['server/lobi.js', 'server/index.js']) for (const [, t] of baca(f).matchAll(/(?:msg: |err\()'([^']+)'/g)) butuh(t, f);
 for (const [, t] of baca('public/index.html').matchAll(/data-t(?:-aria)?="([^"]+)"/g)) butuh(t, 'index.html');
 for (const [, blok] of baca('shared/match.js').matchAll(/const tag = ([^;]+);/g)) for (const [, t] of blok.matchAll(LIT)) if (/^[A-Z ]+$/.test(t)) butuh(t, 'match.js');

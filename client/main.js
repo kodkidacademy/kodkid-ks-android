@@ -1,5 +1,5 @@
 // Titik masuk client: koneksi, render loop, kamera siaran, efek dari event, HUD.
-import { Engine, Scene, FreeCamera, Vector3, DefaultRenderingPipeline, Matrix, Viewport, MeshBuilder, StandardMaterial, Color3 } from './bjs.js';
+import { Engine, Scene, FreeCamera, Vector3, DefaultRenderingPipeline, Matrix, Viewport, MeshBuilder, StandardMaterial, FresnelParameters, Color3 } from './bjs.js';
 import { Arena } from './arena.js';
 import { Props } from './props.js';
 import { Fx } from './fx.js';
@@ -34,7 +34,7 @@ const G = { me: null, room: null, match: null, f: [], items: new Map(), snap: nu
 
 // ---------- koneksi (lihat jaringan.js). Pesannya sama, baik perangkat ini tuan rumah maupun tamu
 const PESAN = {
-  s: onSnap, go: startMatch, end: onEnd, me: (q) => { G.me = q; ui.me(q); }, room: (q) => { G.room = q; bahasa(q.cfg.lang); if (!G.match) ui.room(q); }, medali: (q) => { if (q.medali && G.me) G.me.medali = q.medali; ui.medaliBaru(q); }, err: (q) => { ui.toast(q.msg); ui.err(q.msg); },
+  s: onSnap, go: startMatch, end: onEnd, me: (q) => { G.me = q; ui.me(q); }, tamat: (q) => ui.tamatBaru(q), room: (q) => { G.room = q; bahasa(q.cfg.lang); if (!G.match) ui.room(q); }, medali: (q) => { if (q.medali && G.me) G.me.medali = q.medali; ui.medaliBaru(q); }, err: (q) => { ui.toast(q.msg); ui.err(q.msg); },
   out: (q) => { G.room = null; ui.bahasaSendiri(); if (G.match) endMatch(); else ui.home(); if (q.msg) ui.toast(q.msg); }, left: (q) => ui.toast(tr('{0} keluar. Bot menggantikannya.', q.name)), skip: (q) => { $('#skip').textContent = tr('Menunggu {0}/{1}', q.n, q.of); },
 };
 // tombol kembali di Android: true = sudah ditangani, false = aplikasi boleh diciutkan
@@ -43,12 +43,14 @@ let net; const send = (o) => net.send(o), token = (localStorage.ksToken ??= cryp
 
 // ---------- menu: pratinjau karakter di tengah lapangan
 async function preview(id) {
-  if (G.prevId === id) return; G.prevId = id; const k = ++G.load, g = await loadGeom(id); if (k !== G.load || G.match) return; G.prev?.dispose(); const f = (G.prev = new Fighter(scene, id, g, props)); arena.cast(f.mesh); f.mesh.receiveShadows = true; f.n = 0; showRow(f, 'show'); ui.papanNama(id); arena.fokus(0, 0); bola.diam(0.62, -0.25);
+  if (G.prevId === id) return; G.prevId = id; const k = ++G.load, g = await loadGeom(id); if (k !== G.load || G.match) return; G.prev?.dispose(); const f = (G.prev = new Fighter(scene, id, g, props)); arena.cast(f.mesh); f.mesh.receiveShadows = true; f.n = 0; f.rahasia = !ui.boleh(id); if (f.rahasia) { f.mesh.material = (G.siluet ??= siluet()); f.mesh.useVertexColors = false; } showRow(f, f.rahasia ? 'free' : 'show'); ui.papanNama(f.rahasia ? null : id); arena.fokus(0, 0); bola.diam(0.62, -0.25);
 }
+// karakter yang masih terkunci tampil sebagai bayangan hitam bertepi ungu
+function siluet() { const m = new StandardMaterial('siluet', scene); m.disableLighting = true; m.emissiveColor = new Color3(0.5, 0.2, 0.85); m.emissiveFresnelParameters = new FresnelParameters({ leftColor: new Color3(1, 1, 1), rightColor: new Color3(0.015, 0.01, 0.03), power: 2.4, bias: 0.05 }); return m; }
 const baris = (x, z, yaw, st, mv, n, f) => [x, 0, z, yaw, 0, 0, st, 0, mv, -1, n, 0, f.c.hp, 100, 0, 0, 'u', 1, 4, 0, 0, 0, 0];
 function showRow(f, st, mv = '') { f.feed(baris(0, 0, Math.PI - 0.25, st, mv, ++f.n, f), 0); f.pt = 0; }
 if (APP) negaraAwal(await APP.negara());
-const ui = new UI({ send, audio, preview: (id) => { preview(id); }, stage: (id) => { if (id !== 'acak') arena.theme(id); }, G, low, pastikan: () => net.pastikan(), sambungan: () => net.ws.readyState, leave: () => { const st = G.match && G.room?.host && G.match.cfg.endless; const main = !!G.match; send({ t: st ? 'stop' : 'leave' }); if (main && !st) APP?.iklan(); }, app: APP, hasilDitutup: () => { if (!G.match) APP?.iklan(); }, papanNama: (id) => arena.tron(CHAR[id].name.toUpperCase(), tr(CHAR[id].role).toUpperCase(), CHAR[id].color) });
+const ui = new UI({ send, audio, preview: (id) => { preview(id); }, stage: (id) => { if (id !== 'acak') arena.theme(id); }, G, low, pastikan: () => net.pastikan(), sambungan: () => net.ws.readyState, leave: () => { const st = G.match && G.room?.host && G.match.cfg.endless; const main = !!G.match; send({ t: st ? 'stop' : 'leave' }); if (main && !st) APP?.iklan(); }, app: APP, hasilDitutup: async () => { if (!G.match) await APP?.iklan(); }, papanNama: (id) => !id ? arena.tron('? ? ?', tr('Karakter rahasia').toUpperCase(), '#8a3ffc') : arena.tron(CHAR[id].name.toUpperCase(), tr(CHAR[id].role).toUpperCase(), CHAR[id].color) });
 const siapkanIklan = () => APP?.siapkanIklan().then((v) => { ui.privasi = v; if ($('#privasi')) $('#privasi').hidden = !v; }); siapkanIklan();
 const input = new Input(document.body);
 addEventListener('pointerdown', () => audio.init(), { capture: true }); addEventListener('keydown', (e) => { audio.init(); if (G.match && G.snap?.ph === 'masuk' && (e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); send({ t: 'skip' }); } }, { capture: true });
@@ -68,12 +70,12 @@ async function startMatch(m) {
   });
 }
 function clearMatch() { for (const f of G.f) { for (const r of f.ring) r.dispose(); f.dispose(); } G.f = []; for (const i of G.items.values()) i.dispose(); G.items.clear(); fx.clear(); ui.rusuh(false); }
-function endMatch() { G.match = null; G.snap = null; clearMatch(); layar(false); audio.stopMusic(); audio.hush = false; audio.diam(); input.enable(false); ui.endMatch(); G.prevId = null; preview(ui.sel); }
+function endMatch() { arena.padam(false); G.match = null; G.snap = null; clearMatch(); layar(false); audio.stopMusic(); audio.hush = false; audio.diam(); input.enable(false); ui.endMatch(); G.prevId = null; preview(ui.sel); }
 function onEnd(m) { m.level = G.match?.cfg.level; m.lv = G.match?.cfg.lv; m.tercatat = !!net.host?.tercatat; const players = G.match?.players, me = G.match?.me; endMatch(); if (players) ui.result(m, players, me); if (G.room) ui.room({ ...G.room, play: false }); }
 function onSnap(s) {
   if (!G.match) return; G.snap = s; G.snapAt = performance.now(); if (!G.f.length) return;
   for (const it of s.it) { let m = G.items.get(it[0]); if (!m || m.type !== it[1]) { m?.dispose(); m = props.item(it[1]); m.x = it[2]; m.y = it[3]; m.z = it[4]; G.items.set(it[0], m); } m.row = it; } const ids = new Set(s.it.map((i) => i[0])); for (const [id, m] of G.items) if (!ids.has(id)) { m.dispose(); G.items.delete(id); }
-  fx.sync(s.bl, s.p, props); if (s.ph === 'masuk') { masuk(s); return; } if (s.ph !== G.ph) babak(s.ph, G.ph, s);
+  fx.sync(s.bl, s.p, props); if (s.ph === 'masuk') { masuk(s); return; } if (s.ph !== G.ph) babak(s.ph, G.ph, s); if (!!s.gl !== arena.gelap) listrik(!!s.gl);
   s.f.forEach((r, i) => G.f[i].feed(r, 0)); for (const e of s.e) event(e); ui.hud(s, G.match);
 }
 function babak(ph, old, s) {
@@ -152,7 +154,7 @@ function event(e) {
     case 'count': audio.slam(0.4); break;
     case 'pinwin': audio.react('cheer', 1); if (v) ui.dmg(v.x, 2, v.z, 'PIN!', 1); break;
     case 'ko': if (v) ui.dmg(v.x, 1.6, v.z, tr('PINGSAN!'), 1); audio.react('ooh', 1); arena.hype += 0.4; break;
-    case 'spc': if (a === me || Math.random() < 0.5) ui.move(nama(a), tr(v.c.special).toUpperCase(), 1); audio.react('cheer', 0.9); arena.hype += 0.4; if (v.id === 'dokter') audio.laugh(); break;
+    case 'spc': if (a === me || Math.random() < 0.5) ui.move(nama(a), tr(v.c.special).toUpperCase(), 1); audio.react('cheer', 0.9); arena.hype += 0.4; if (v.id === 'dokter') audio.laugh(); if (v.id === 'menteri') { audio.say(tr('Tolong diperiksa semua!'), { rate: 1.25, pitch: 1 }); aman(380, () => { audio.kertas(0.8); fx.emit('kertas', v.x, 2.3, v.z, 16); fx.terbang(props.make('map'), () => [v.x, 2.1, v.z], () => [v.x + Math.sin(v.yaw) * 1.5, 8, v.z + Math.cos(v.yaw) * 1.5], 0.6, 0); }); } if (v.id === 'presiden') audio.say(tr('Pengawal, bereskan!'), { rate: 1.2, pitch: 0.8 }); break;
     case 'taunt': audio.react(Math.random() < 0.6 ? 'cheer' : 'boo', 0.6); if (['polisi', 'parkir'].includes(v?.id)) aman(650, () => audio.whistle()); if (v?.id === 'dokter') aman(1400, () => audio.laugh()); break;
     case 'whistle': audio.whistle(); if (v) fx.ring(v.x, v.y + 1.4, v.z, 9); break;
     case 'belly': fx.ring(a, b - 0.3, c, 4); audio.slam(0.8); break;
@@ -171,6 +173,13 @@ function event(e) {
     case 'kenyang': if (v) { audio.sendawa(); ui.dmg(v.x, 2.15, v.z, tr('KEKENYANGAN!'), 1); } break;
     case 'panci': audio.whoosh(1); if (F[b]) { fx.ring(F[b].x, 0.06, F[b].z, 3.2); audio.say(tr('Awas, panci!'), { rate: 1.3, pitch: 1 }); } else audio.react('boo', 0.4); break;
     case 'pancijatuh': if (v) { fx.panci(props.make('pancibesar'), v); aman(290, () => { audio.wep('gong'); audio.slam(0.8 * near(v.x, v.z)); fx.ring(v.x, 1.5, v.z, 3.4); fx.emit('dust', v.x, 0.1, v.z, 18); fx.emit('spark', v.x, 1.7, v.z, 14); G.shake = Math.max(G.shake, 0.28 * near(v.x, v.z)); audio.react('ooh', 1); }); } break;
+    case 'warga': if (v) { fx.hadang(props.make('warga'), v); fx.emit('dust', v.x + Math.sin(v.yaw) * 0.6, 0.1, v.z + Math.cos(v.yaw) * 0.6, 16); aman(220, () => { audio.slam(0.4 * near(v.x, v.z)); audio.grunt(110); ui.dmg(v.x, 2.25, v.z, tr('GOTONG ROYONG!'), 1); }); aman(900, () => audio.grunt(95)); if (a === me) getar(40); } break;
+    case 'karpet': fx.karpet(b, c, d, g); audio.whoosh(1); audio.nz({ f: 420, f2: 180, g: 0.4, d: 0.5, a: 0.05 }); for (const k of [-1, 1]) fx.emit('conf', b + Math.cos(d) * k + Math.sin(d) * g * 0.5, 1.6, c - Math.sin(d) * k + Math.cos(d) * g * 0.5, 22); break;
+    case 'kawal': if (v) { const o = F[b] ?? null; fx.kawal(props.make('pengawal'), v, o, c); fx.emit('dust', v.x, 0.1, v.z, 6); audio.whoosh(0.5); if (o) aman(600, () => { const k = near(o.x, o.z); audio.slam(0.9 * k); audio.grunt(85); fx.emit('dust', o.x, 0.1, o.z, 18); fx.ring(o.x, 0.06, o.z, 3); G.shake = Math.max(G.shake, 0.26 * k); ui.dmg(o.x, 2.2, o.z, tr('DIAMANKAN!'), 1); if (b === me) getar(40); }); } break;
+    case 'rapat': if (v) { fx.rapat(props.make('kursirapat'), v); fx.emit('dust', v.x, 0.1, v.z, 10); audio.wep('besi'); aman(160, () => ui.dmg(v.x, 1.95, v.z, tr('DICATAT, PAK!'), 1)); if (a === me) getar(40); } break;
+    case 'berkas': { const besar = d === 1, k = near(b, c); fx.berkas((n) => props.make(n), b, c, besar); audio.whoosh(besar ? 1 : 0.5); if (besar) audio.react('ooh', 0.8); aman(500, () => { audio.kertas(k); audio.slam((besar ? 1.2 : 0.4) * k); fx.emit('dust', b, 0.1, c, besar ? 30 : 8); if (besar) { audio.wep('besi'); fx.ring(b, 0.06, c, 4.5); G.shake = Math.max(G.shake, 0.45 * k); ui.dmg(b, 2.3, c, tr('ARSIPKAN!'), 1); getar(40); } }); break; }
+    case 'stempel': audio.whoosh(1); fx.stempel(() => props.make('stempel'), F[b] ?? null, c, d); if (F[b]) audio.say(tr('Saya sahkan!'), { rate: 1.2, pitch: 0.8 }); else audio.react('boo', 0.4); break;
+    case 'sah': fx.sah(b, c); aman(100, () => { audio.slam(1.25 * near(b, c)); audio.crack(); fx.ring(b, 0.06, c, 5.5); fx.emit('dust', b, 0.1, c, 46); G.shake = Math.max(G.shake, 0.5 * near(b, c)); ui.dmg(b, 2.3, c, tr('SAH!'), 1); audio.react('ooh', 1); getar(40); }); break;
     case 'getok': if (v) { audio.wep('gong'); aman(130, () => audio.wep('gong')); fx.emit('spark', v.x, 1.75, v.z, 26); ui.dmg(v.x, 2.2, v.z, tr('TENG!'), 1); G.shake = Math.max(G.shake, 0.3 * near(v.x, v.z)); audio.react('cheer', 0.8); } break;
     case 'mie': audio.slurp(); if (v) ui.dmg(v.x, v.y + 2, v.z, tr('NYAM!'), 1); break;
     case 'cangkul': audio.slam(1.1); audio.crack(); fx.ring(a, b, c, 4.5); fx.emit('dust', a, b + 0.1, c, 30); fx.emit('brown', a, b + 0.1, c, 26); G.shake = Math.max(G.shake, 0.38); break;
@@ -179,11 +188,13 @@ function event(e) {
     case 'slip': audio.whoosh(1); audio.react('ooh', 0.6); break;
   }
 }
+// listrik desa padam dan menyala lagi (Adventure level 3)
+function listrik(mati) { arena.padam(mati); audio.listrik(!mati); if (mati) { ui.big(tr('LISTRIK PADAM!'), 1.5, 'kecil'); audio.react('ooh', 0.8); audio.say(tr('Waduh, listrik padam!'), { rate: 1.2 }); } else audio.react('cheer', 0.5); }
 const lori = (v) => { audio.truk(1.7); audio.telolet(0.15); audio.say(tr('Awas, lori lewat!'), { rate: 1.3, pitch: 0.95 }); G.shake = Math.max(G.shake, 0.2); if (v) ui.dmg(v.x, 3.1, v.z, tr('TELOLET!'), 1); };
 const uang = (v) => { audio.coin(); if (v) for (let q = 0; q < 3; q++) aman(q * 90, () => fx.emit('money', v.x + Math.sin(v.yaw) * (0.8 + q), 1.7, v.z + Math.cos(v.yaw) * (0.8 + q), 26)); };
 const minyak = (v) => { audio.sizzle(); if (v) for (let q = 1; q < 4; q++) fx.emit('oil', v.x + Math.sin(v.yaw) * q * 0.7, 1.2 - q * 0.2, v.z + Math.cos(v.yaw) * q * 0.7, 22); };
 const cucian = (v) => { audio.whoosh(1); audio.nz({ f: 260, f2: 120, g: 0.4, d: 0.4 }); if (v) for (let q = 1; q < 4; q++) { const x = v.x + Math.sin(v.yaw) * q * 0.8, z = v.z + Math.cos(v.yaw) * q * 0.8; fx.emit('kain', x, 1.3, z, 16); fx.emit('green', x, 1.2, z, 10); } };
-function gayaSuara(id, v) { if (id === 'dokter') aman(700, () => audio.laugh()); if (id === 'gojek') audio.motor(1.7, 0); if (id === 'sultan') audio.motor(1.7, 1); if (id === 'bakso') for (let q = 0; q < 4; q++) aman(q * 260, () => audio.ting()); if (id === 'pegawai') audio.say(tr('Telat! Telat!'), { rate: 1.5, pitch: 1.2 }); if (id === 'preman') aman(500, () => audio.grunt(70)); if (id === 'nasgor') for (const q of [420, 840]) aman(q, () => { audio.wep('besi'); audio.sizzle(); fx.emit('fire', v.x + Math.sin(v.yaw) * 0.7, 1.1, v.z + Math.cos(v.yaw) * 0.7, 18); }); }
+function gayaSuara(id, v) { if (id === 'presiden') audio.fanfar(); if (id === 'menteri') audio.bel(0.1); if (id === 'kades') audio.kentongan(4, 0.18, 0.3); if (id === 'dokter') aman(700, () => audio.laugh()); if (id === 'gojek') audio.motor(1.7, 0); if (id === 'sultan') audio.motor(1.7, 1); if (id === 'bakso') for (let q = 0; q < 4; q++) aman(q * 260, () => audio.ting()); if (id === 'pegawai') audio.say(tr('Telat! Telat!'), { rate: 1.5, pitch: 1.2 }); if (id === 'preman') aman(500, () => audio.grunt(70)); if (id === 'nasgor') for (const q of [420, 840]) aman(q, () => { audio.wep('besi'); audio.sizzle(); fx.emit('fire', v.x + Math.sin(v.yaw) * 0.7, 1.1, v.z + Math.cos(v.yaw) * 0.7, 18); }); }
 function gayaEfek(id, x, z, v) {
   switch (id) {
     case 'polisi': audio.whistle(); fx.ring(x, 1.2, z, 9); ui.dmg(x, 2.1, z, tr('PRIIIT!'), 1); break;
@@ -198,6 +209,9 @@ function gayaEfek(id, x, z, v) {
     case 'parkir': audio.whistle(); aman(380, () => audio.whistle()); fx.ring(x, 1.3, z, 11); audio.say(tr('Terus, terus, mundur!'), { rate: 1.3, pitch: 1.1 }); break;
     case 'kost': cucian(v); break;
     case 'koki': audio.whoosh(1); audio.wep('besi'); fx.ring(x, 1.1, z, 10); ui.dmg(x, 2.1, z, tr('AYO MAKAN!'), 1); audio.say(tr('Ayo makan dulu, habiskan!'), { rate: 1.25, pitch: 1.05 }); break;
+    case 'menteri': fx.ring(x, 1.5, z, 11); ui.dmg(x, 2.25, z, tr('RAPAT DADAKAN!'), 1); audio.say(tr('Rapat dadakan! Semua duduk!'), { rate: 1.25, pitch: 1 }); break;
+    case 'presiden': fx.ring(x, 0.2, z, 7); fx.emit('dust', x, 0.1, z, 14); ui.dmg(x, 2.2, z, tr('BERI JALAN!'), 1); audio.say(tr('Permisi, beri jalan!'), { rate: 1.25, pitch: 0.8 }); break;
+    case 'kades': fx.ring(x, 1.2, z, 11); ui.dmg(x, 2.15, z, tr('AYO, WARGA!'), 1); audio.say(tr('Ayo warga, gotong royong!'), { rate: 1.25, pitch: 0.85 }); break;
     case 'lori': lori(v); fx.emit('dust', x, 0.1, z, 30); break;
     case 'gojek': case 'sultan': fx.emit('dust', x, 0.1, z, 30); break;
   }
@@ -256,9 +270,9 @@ function barang(dt) {
 engine.runRenderLoop(() => {
   const dt = Math.min(engine.getDeltaTime() / 1000, 0.05), now = performance.now(); G.time += dt;
   if (G.match && G.snap && G.snap.ph !== 'masuk') { const i = input.read(), key = `${i.x},${i.z},${i.r},${i.b},${i.h}`; if (i.p.length || key !== sent || now - sentAt > 60) { if (now - sentAt > 15 || i.p.length) { net.input(i); sent = key; sentAt = now; } } }
-  if (G.prev) { const f = G.prev; f.pt += dt; if (f.st === 'show' && f.pt > 4.2) showRow(f, 'free'); else if (f.st === 'free' && f.pt > 4) showRow(f, 'show'); f.update(dt, { near: () => null }); if (f.st === 'show' && f.id === 'nasgor') flame(f); }
+  if (G.prev) { const f = G.prev; f.pt += dt; if (f.st === 'show' && f.pt > 4.2) showRow(f, 'free'); else if (f.st === 'free' && f.pt > 4 && !f.rahasia) showRow(f, 'show'); f.update(dt, { near: () => null }); if (f.st === 'show' && f.id === 'nasgor') flame(f); }
   for (const f of G.f) { f.update(dt, W); efekPemain(f); const v = f.visible && !!f.row && f.st !== 'keluar' && G.ph !== '' && !G.ph.startsWith('masuk'), own = G.snap?.b[3] === f.idx; for (const r of f.ring) { r.setEnabled(v); r.position.set(f.x, 0.025, f.z); const k = own ? 1.06 + 0.05 * Math.sin(G.time * 9) : 1; r.scaling.x = r.scaling.z = k; } }
-  if (G.match && G.snap) bola.update(dt, G, (now - G.snapAt) / 1000, fx); barang(dt);
+  G.gelap = arena.sisa; if (G.match && G.snap) bola.update(dt, G, (now - G.snapAt) / 1000, fx); barang(dt);
   G.rus += ((G.snap?.ph === 'fight' ? 1 : 0) - G.rus) * Math.min(1, dt * 3); if (G.rus > 0.01) { const p = 0.5 + 0.5 * Math.sin(G.time * 7); arena.led.emissiveColor.set(1, p * 0.1, 0.02); arena.rim.diffuse.set(1, lerp(0.8, 0.2, G.rus), lerp(0.8, 0.12, G.rus)); G.rimOn = true; } else if (G.rimOn) { G.rimOn = false; arena.suasana(); }
   camera(dt); arena.update(dt); fx.update(dt); if (G.ph === 'fight') audio.sorak(0.6); audio.crowd(arena.hype); scene.render(); ui.frame(G, dt);
   // turunkan resolusi otomatis bila perangkat kewalahan: patah ringan (di bawah ~45 fps) sampai 1.45, berat (di bawah ~33 fps) sampai 1.8
@@ -266,6 +280,6 @@ engine.runRenderLoop(() => {
 });
 addEventListener('resize', () => engine.resize());
 engine.onContextRestoredObservable.add(() => location.reload()); // kartu grafis sempat mati: muat ulang supaya semua tekstur kembali
-ui.home(); net = new Net({ url: SERVER.replace(/^http/, 'ws') + '/ws', token, app: !!APP, nama: () => localStorage.ksName, ip: APP?.alamat, pesan: (m) => PESAN[m.t]?.(m), status: (v) => { ui.online(v); if (!v) G.me = null; }, toast: (t) => ui.toast(t) }); await preview(ui.sel).catch((e) => { console.error(e); ui.toast(tr('Model karakter gagal dimuat. Muat ulang halaman.')); }); await $('#muat img').decode().catch(() => {}); setTimeout(() => { $('#muat').classList.add('off'); setTimeout(() => $('#muat').remove(), 600); }, Math.max(0, 1800 - performance.now())); // gambar pembuka tampil paling sedikit 1,8 detik
-for (const c of CHARS) loadGeom(c.id).catch(() => {}); // muat sisanya di latar
+ui.home(); net = new Net({ url: SERVER.replace(/^http/, 'ws') + '/ws', token, app: !!APP, tamat: () => ui.tamat(), nama: () => localStorage.ksName, ip: APP?.alamat, pesan: (m) => PESAN[m.t]?.(m), status: (v) => { ui.online(v); if (!v) G.me = null; }, toast: (t) => ui.toast(t) }); await preview(ui.sel).catch((e) => { console.error(e); ui.toast(tr('Model karakter gagal dimuat. Muat ulang halaman.')); }); await $('#muat img').decode().catch(() => {}); setTimeout(() => { $('#muat').classList.add('off'); setTimeout(() => $('#muat').remove(), 600); }, Math.max(0, 1800 - performance.now())); // gambar pembuka tampil paling sedikit 1,8 detik
+for (const c of CHARS) if (ui.boleh(c.id)) loadGeom(c.id).catch(() => {}); // muat sisanya di latar
 if (location.hash === '#uji') window.KS = { net, G, engine, scene, cam, ui, send, arena, fx, audio, bola, Fighter, loadGeom, props, baris, rompi };

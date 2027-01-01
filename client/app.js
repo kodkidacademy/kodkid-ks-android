@@ -6,7 +6,7 @@ export const APP = C?.isNativePlatform?.() ? {
   bagi: (text) => panggil('bagi', { text }),
   bicara: (text, o) => { panggil('bicara', { text, ...o }).catch(() => {}); }, // o.lang: 'id' | 'en'. WebView Android tidak punya speechSynthesis
   // iklan (IklanPlugin.java): siapkan = minta persetujuan bila wajib di negara itu lalu muat; isinya true bila tombol privasi iklan harus ada
-  siapkanIklan: () => iklan('siapkan').then((r) => !!r.privasi).catch(() => false), iklan: () => { iklan('tampil').catch(() => {}); }, privasiIklan: () => { iklan('privasi').catch(() => {}); },
+  siapkanIklan: () => iklan('siapkan').then((r) => !!r.privasi).catch(() => false), iklan: () => iklan('tampil').catch(() => {}), /* selesai setelah iklannya ditutup, atau langsung kalau tidak ada iklan */ privasiIklan: () => { iklan('privasi').catch(() => {}); },
   diam: () => { panggil('diam').catch(() => {}); },
 } : null;
 

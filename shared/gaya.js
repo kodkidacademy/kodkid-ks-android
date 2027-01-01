@@ -16,7 +16,7 @@ export const TRIK = {
 };
 
 // Gaya spesial. at = saat efek mengenai lawan, r = jangkauan, eff = reaksi lawan, v = [[mulai, selesai, laju]], prop = alat peraga
-// eff: beku | bingung | suap | banting | licin | mundur | palak | kenyang
+// eff: beku | bingung | suap | banting | licin | mundur | palak | kenyang | hadang | rapat | minggir. sup = lama waktu tembakan super (bawaannya 6 detik)
 export const SPESIAL = {
   polisi: { name: 'Tilang Bola', desc: 'Bola dipantulkan di perut, peluit berbunyi, lawan mematung kena tilang.', dur: 2.0, at: 0.75, r: 4.2, eff: 'beku', v: [[1.0, 1.9, 3.8]], prop: { R: 'peluit' } },
   tentara: { name: 'Komando Kinclong', desc: 'Bola menempel di kepala botak sambil maju jalan menabrak lawan.', dur: 2.0, at: 0.55, until: 1.85, r: 1.3, eff: 'banting', v: [[0.5, 1.85, 4.6]], lari: [0.5, 1.85] },
@@ -35,6 +35,9 @@ export const SPESIAL = {
   sultan: { name: 'Mobil Papa', desc: 'Bola ditaruh di kap mobil sport, lalu ngebut lewat tengah.', dur: 2.1, at: 0.4, until: 1.8, r: 1.6, eff: 'banting', v: [[0.4, 1.8, 7.0]], prop: { root: 'mobil' }, kendaraan: 1 },
   koki: { name: 'Ompreng Terbang', desc: 'Ompreng penuh lauk melayang ke lawan. Mereka makan sampai kenyang, lalu larinya jadi lambat.', dur: 1.9, at: 0.6, r: 4.4, eff: 'kenyang', v: [[0.95, 1.8, 3.8]], prop: { L: 'ompreng' } },
   lori: { name: 'Lori Ngebut', desc: 'Bola didorong bumper lori yang ngebut. Lawan yang menghalangi terpental.', dur: 2.1, at: 0.4, until: 1.8, r: 1.65, eff: 'banting', v: [[0.4, 1.8, 6.7]], prop: { root: 'truk' }, kendaraan: 1 },
+  menteri: { name: 'Rapat Dadakan', desc: 'Panggilan rapat lewat pengeras suara. Lawan di sekitarnya langsung duduk dan sibuk mencatat.', dur: 2.0, at: 0.75, r: 4.6, eff: 'rapat', v: [[1.0, 1.9, 4.2]], prop: { R: 'megafon', L: 'map' } },
+  presiden: { name: 'Karpet Merah', desc: 'Karpet merah tergelar ke arah gawang. Ia melesat di atasnya, lawan yang menghalangi terpental ke pinggir. Kakinya menyala 8 detik, lebih lama dari yang lain.', dur: 2.1, at: 0.45, until: 1.75, r: 0.8, eff: 'minggir', v: [[0.55, 1.8, 6.6]], karpet: 1, sup: 8 },
+  kades: { name: 'Gotong Royong', desc: 'Kentongan dipukul, warga berdatangan. Tiap lawan dihadang dua warga yang membawa bambu.', dur: 2.0, at: 0.75, r: 5.5, eff: 'hadang', v: [[1.0, 1.9, 4.0]], prop: { L: 'kentongan', R: 'pentungan' } },
 };
 
 export const speedAt = (v, t) => { for (const [a, b, s] of v) if (t >= a && t < b) return s * Math.min(1, (t - a) / 0.12 + 0.2, (b - t) / 0.12 + 0.2); return 0; };
@@ -65,6 +68,9 @@ const JALUR = {
   petani: (u, t) => [0, BR + 1.5 * bump(t, 0.85, 1.5), D + 0.5 * bump(t, 0.6, 1.6)],
   sultan: (u, t) => { const k = seg(t, 0.15, 0.4) * (1 - seg(t, 1.8, 2.05)); return [0, lerp(BR, 0.86, k), lerp(D, 0.95, k)]; },
   lori: (u, t) => { const k = seg(t, 0.15, 0.4) * (1 - seg(t, 1.8, 2.05)); return [0, BR, lerp(D, 1.2, k)]; }, // menggelinding di depan bumper
+  menteri: (u, t) => [0.16 * Math.sin(t * 6) * bump(t, 0.1, 1.0), BR, D - 0.06 * bump(t, 0.1, 1.0)], // digulirkan telapak kaki selagi berbicara
+  presiden: (u, t) => [0.08 * Math.sin(t * 15), BR, D + 0.06 + 0.16 * bump(t, 0.5, 1.9)],
+  kades: (u, t) => [0, BR + 0.3 * Math.abs(Math.sin(t * 7)) * bump(t, 0.1, 1.0), D], // ditimang kaki selagi kedua tangan memukul kentongan
   koki: (u, t) => [0.05, BR + 0.42 * Math.abs(Math.sin(t * 5.2)) * bump(t, 0.05, 1.21), D], // ditimang pelan selagi kedua tangan membagikan ompreng
 };
 export function ballPath(kind, t, dur, h = 1.75, sd = 1) { const f = JALUR[kind], u = clamp(t / dur, 0, 1); return f ? f(u, t, h, sd) : [0, BR, D]; }

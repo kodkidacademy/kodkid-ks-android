@@ -5,6 +5,7 @@ import { CHAR, DECALS } from '../shared/characters.js';
 import { makeSolver } from './pose.js';
 import { ukur } from './tubuh.js';
 import { naikkan } from './leher.js';
+import { bagiJari } from './genggam.js';
 import { qinv, qrot, sub } from '../shared/m3.js';
 
 // Model yang dipakai: assets/chars-r (realistis, bertekstur). Model kocak (warna per titik) disimpan di model-kocak/;
@@ -25,9 +26,18 @@ export function loadGeom(id) {
       for (let q = 0; q < 4; q++) { g.mi[k * 4 + q] = bi[k * 4 + q]; g.mw[k * 4 + q] = bw[k * 4 + q] / s; }
       g.uvs[k * 2] = uv[k * 2] / 65535; g.uvs[k * 2 + 1] = NYATA ? uv[k * 2 + 1] / 65535 : 1 - uv[k * 2 + 1] / 65535;
     }
-    return g;
+    if (NYATA) { bagiJari(g, buildRig(CHAR[id].body)); tanpaPunggung(g); } return g;
   }));
   return cache.get(id);
+}
+
+// Tulisan tempel hanya di dada dan celemek; yang menghadap ke belakang (nama punggung) tidak dipakai. Untuk memunculkannya lagi, hapus pemanggilan fungsi ini.
+function tanpaPunggung(g) {
+  const r = g.ranges[3]; if (!r) return; const P = g.positions, I = g.indices, B = [9, -9, 9, -9]; let k = r[0];
+  for (let i = r[0]; i < r[0] + r[1]; i += 3) { const a = I[i], b = I[i + 1], c = I[i + 2]; if (P[a * 3 + 2] + P[b * 3 + 2] + P[c * 3 + 2] < 0) { for (const q of [a, b, c]) { const x = P[q * 3], y = P[q * 3 + 1]; B[0] = Math.min(B[0], x); B[1] = Math.max(B[1], x); B[2] = Math.min(B[2], y); B[3] = Math.max(B[3], y); } continue; } I[k++] = a; I[k++] = b; I[k++] = c; }
+  for (let i = k; i < r[0] + r[1]; i++) I[i] = r[2]; g.ranges[3] = [r[0], k - r[0], r[2], r[3]]; if (B[1] < B[0]) return;
+  const [, , v0, n] = g.ranges[1]; // bayangan tulisan yang terlanjur tercetak di baju ikut dihapus
+  for (let v = v0; v < v0 + n; v++) { if (P[v * 3 + 2] > 0) continue; const x = P[v * 3], y = P[v * 3 + 1], d = Math.hypot(Math.max(0, B[0] - x, x - B[1]), Math.max(0, B[2] - y, y - B[3])), t = Math.max(0, Math.min(1, (0.09 - d) / 0.05)); for (let q = 0; q < 3; q++) { const c = g.colors[v * 4 + q]; g.colors[v * 4 + q] = Math.max(c, c + (0.88 - c) * t); } }
 }
 
 let mats = null, matScene = null;
