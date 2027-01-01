@@ -71,6 +71,7 @@ Butuh Android Studio (sudah termasuk Java dan SDK).
 ## Mengubah sesuatu
 
 - Model karakter: `public/assets/chars-r/` (realistis). Model kocak disimpan di `model-kocak/` dan tidak ikut dikirim; cara memakainya lagi tertulis di `client/body.js`.
+- Desain tanpa leher: `npm run build` membuat `public/assets/chars-t/` dari `chars-r/` (desain asli, tidak diubah). Untuk kembali ke desain dengan leher, ubah `LEHER` di `shared/rig.js` menjadi `true`, lalu `npm run build`.
 - Ukuran lapangan, durasi RUSUH, dan kekuatan tendangan: `shared/moves.js`.
 - Gaya dan gaya spesial (durasi, jangkauan, efek, lintasan bola): `shared/gaya.js`. Gerak badannya: `client/clipsbola.js`. Setelah mengubah gerakan, jalankan `node tools/kakitest.js` untuk memeriksa kaki yang terpelintir, menyilang, atau melompat.
 - Kecepatan, tendangan, dan tahan tiap karakter: `shared/characters.js`.

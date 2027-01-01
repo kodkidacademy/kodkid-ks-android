@@ -3,11 +3,17 @@ import { build } from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { LEHER } from '../shared/rig.js';
+import { buatTanpaLeher } from './leher.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const font = (pkg, file, as) => { fs.mkdirSync(path.join(root, 'public/assets/fonts'), { recursive: true }); fs.copyFileSync(path.join(root, 'node_modules/@fontsource', pkg, 'files', file), path.join(root, 'public/assets/fonts', as)); };
 font('lilita-one', 'lilita-one-latin-400-normal.woff2', 'lilita.woff2');
 for (const w of [500, 700, 800]) font('barlow-condensed', `barlow-condensed-latin-${w}-normal.woff2`, `barlow-${w}.woff2`);
+
+if (!LEHER) console.log('model tanpa leher:', buatTanpaLeher(), 'karakter');
+// berkas model yang tidak dipakai desain sekarang tidak perlu ikut dikirim ke server atau APK
+export const terpakai = (f) => !new RegExp(`[\\\\/]${LEHER ? 'chars-t' : 'chars-r'}[\\\\/][^\\\\/]+\\.bin$`).test(f);
 
 export const bundel = (outfile, server = '') => build({
   entryPoints: [path.join(root, 'client/main.js')], outfile, define: { __SERVER__: JSON.stringify(server) },

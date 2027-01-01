@@ -48,7 +48,7 @@ export const CHARS = [
     body: { h: 1.6, fat: 0.38, muscle: 0.05, shoulder: 0.92, hipW: 1.0, leg: 0.9 },
     special: 'Terus... Terus... BRAK!', desc: 'Peluit parkir: lawan di depannya mundur terus sampai menabrak tali atau pagar.',
     moves: ['ddt', 'german', 'cutter'], gait: { wide: 0.03, sway: 1.1, bounce: 1.2, lean: 3, arms: 1.1 } },
-  { id: 'kost', name: 'Anak Kost', role: 'Mahasiswa Rantau Super Hemat', hp: 92, power: 0.94, speed: 1.14, color: '#5b7bd5',
+  { id: 'kost', name: 'Mas Irit', role: 'Mahasiswa Rantau Super Hemat', hp: 92, power: 0.94, speed: 1.14, color: '#5b7bd5',
     body: { h: 1.88, fat: -0.25, muscle: -0.2, shoulder: 0.86, hipW: 0.9, leg: 1.08, arm: 1.08 },
     special: 'Cucian Seminggu', desc: 'Lempar baju kotor bau: lawan pusing dan arahnya terbalik. Lalu makan mi, HP pulih.',
     moves: ['cutter', 'ddt', 'german'], gait: { wide: 0.01, sway: 1.0, bounce: 0.9, lean: 9, arms: 0.7 } },
@@ -61,7 +61,7 @@ export const CHARS = [
     special: 'Mobil Sport Papa', desc: 'Naik mobil sport, ngebut menabrak siapa pun di jalurnya.',
     moves: ['german', 'cutter', 'suplex'], gait: { wide: 0.02, sway: 1.3, bounce: 1.0, lean: -6, arms: 0.9 } },
   // karakter rahasia Adventure: hanya bisa dipakai setelah levelnya dimenangkan, tidak pernah ikut undian bot dan kiper
-  { id: 'koki', name: 'Kang Masak', role: 'Juru Masak Dapur Gizi', hp: 108, power: 1.04, speed: 1.0, color: '#1d8a4a', rahasia: 1,
+  { id: 'koki', name: 'Kang Koki', role: 'Juru Masak Dapur Gizi', hp: 108, power: 1.04, speed: 1.0, color: '#1d8a4a', rahasia: 1,
     body: { h: 1.72, fat: 0.62, muscle: 0.3, shoulder: 1.05, hipW: 1.06 },
     special: 'Panci Raksasa', desc: 'Panci raksasa jatuh menutup kepala lawan, digetok sampai sempoyongan.',
     moves: ['slam', 'german', 'pile'], gait: { wide: 0.04, sway: 1.5, bounce: 1.2, lean: -3, arms: 0.9 } },

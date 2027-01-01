@@ -3,6 +3,7 @@
 import { J, JOINTS, PARENT } from '../shared/rig.js';
 import { D2R, add, sub, mul, dot, cross, len, norm, clamp, qmul, qinv, qrot, qx, qy, qz, qypr, qaxis, qbasis, smooth, lerp } from '../shared/m3.js';
 import { dorong } from './tubuh.js';
+import { ruang } from './leher.js';
 
 export const N = 59;
 export const CH = { HX: 0, HY: 1, HZ: 2, HP: 3, HW: 4, HR: 5, SP: 6, SY: 7, SR: 8, NP: 9, NY: 10, NR: 11, R: 12, L: 20, RF: 28, LF: 34, MO: 40, EY: 41, FF: 42 };
@@ -63,6 +64,7 @@ export function makeSolver(rig, tubuh) {
     lq[J.spine] = qypr(c[6] * D2R * 0.5, c[7] * D2R * 0.45, c[8] * D2R * 0.5); fk(J.spine);
     lq[J.chest] = qypr(c[6] * D2R * 0.5, c[7] * D2R * 0.55, c[8] * D2R * 0.5); fk(J.chest);
     lq[J.neck] = qypr(c[9] * D2R * 0.4, c[10] * D2R * 0.4, c[11] * D2R * 0.45); fk(J.neck);
+    if (rig.angkat) rig.off[J.head][1] = rig.angkat + ruang(c[9] * D2R, c[11] * D2R);
     lq[J.head] = qypr(c[9] * D2R * 0.6, c[10] * D2R * 0.6, c[11] * D2R * 0.55); fk(J.head);
     for (let k = 0; k < 2; k++) {
       const x = k ? -1 : 1, o = k ? 20 : 12, S = k ? 'L' : 'R', cl = J['clav' + S], ar = J['arm' + S], fo = J['fore' + S], ha = J['hand' + S], fi = J['fing' + S];

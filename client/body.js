@@ -1,22 +1,23 @@
 // Memuat mesh hasil bake dan menghubungkannya ke skeleton Babylon.
 import { Mesh, SubMesh, VertexData, Skeleton, Bone, Matrix, Quaternion, Vector3, PBRMaterial, MultiMaterial, Texture, DynamicTexture, Color3 } from './bjs.js';
-import { buildRig, JOINTS, PARENT, J } from '../shared/rig.js';
+import { buildRig, JOINTS, PARENT, J, LEHER } from '../shared/rig.js';
 import { CHAR, DECALS } from '../shared/characters.js';
 import { makeSolver } from './pose.js';
 import { ukur } from './tubuh.js';
+import { naikkan } from './leher.js';
 import { qinv, qrot, sub } from '../shared/m3.js';
 
 // Model yang dipakai: assets/chars-r (realistis, bertekstur). Model kocak (warna per titik) disimpan di model-kocak/;
 // untuk kembali ke sana, salin foldernya ke public/assets/chars lalu ubah NYATA menjadi false.
-export const NYATA = true; const DIR = NYATA ? 'assets/chars-r/' : 'assets/chars/';
+export const NYATA = true; const DIR = NYATA ? 'assets/chars-r/' : 'assets/chars/', MODEL = NYATA && !LEHER ? 'assets/chars-t/' : DIR; // chars-t = tanpa leher, dibuat dari chars-r oleh tools/leher.js
 let ringan = false; export const kualitas = (low) => { ringan = low; }; // HP: tekstur 512, bukan 1024
 const cache = new Map();
 export function loadGeom(id) {
-  if (!cache.has(id)) cache.set(id, fetch(`${DIR}${id}.bin`).then((r) => { if (!r.ok) throw new Error('model ' + id); return r.arrayBuffer(); }).then((ab) => {
-    const kepala = NYATA ? 512 : 256, W = NYATA ? 1 : 3, { n, i, ranges, lids, mouth } = JSON.parse(new TextDecoder().decode(new Uint8Array(ab, 0, kepala)));
+  if (!cache.has(id)) cache.set(id, fetch(`${MODEL}${id}.bin`).then((r) => { if (!r.ok) throw new Error('model ' + id); return r.arrayBuffer(); }).then((ab) => {
+    const kepala = NYATA ? 512 : 256, W = NYATA ? 1 : 3, { n, i, ranges, lids, mouth, naik } = JSON.parse(new TextDecoder().decode(new Uint8Array(ab, 0, kepala)));
     let o = kepala; const take = (T, c) => { const a = new T(ab, o, c); o += a.byteLength; o += (4 - (o % 4)) % 4; return a; };
     const p = take(Int16Array, n * 3), nr = take(Int8Array, n * 3), c = take(Uint8Array, n * W), bi = take(Uint8Array, n * 4), bw = take(Uint8Array, n * 4), uv = take(Uint16Array, n * 2), idx = take(Uint16Array, i);
-    const g = { n, ranges, lids, mouth, positions: new Float32Array(n * 3), normals: new Float32Array(n * 3), colors: new Float32Array(n * 4).fill(1), mi: new Float32Array(n * 4), mw: new Float32Array(n * 4), uvs: new Float32Array(n * 2), indices: new Uint16Array(idx) };
+    const g = { n, ranges, lids, mouth, naik, positions: new Float32Array(n * 3), normals: new Float32Array(n * 3), colors: new Float32Array(n * 4).fill(1), mi: new Float32Array(n * 4), mw: new Float32Array(n * 4), uvs: new Float32Array(n * 2), indices: new Uint16Array(idx) };
     for (let k = 0; k < n * 3; k++) { g.positions[k] = p[k] / 12000; g.normals[k] = nr[k] / 127; }
     for (let k = 0; k < n; k++) {
       for (let q = 0; q < 3; q++) g.colors[k * 4 + q] = (c[k * W + (NYATA ? 0 : q)] / 255) ** 2; // realistis: hanya bayangan sudut, warnanya dari tekstur
@@ -63,7 +64,7 @@ function decalMat(scene, id) {
 const tq = new Quaternion(), tv = new Vector3();
 export class Body {
   constructor(scene, id, g) {
-    this.id = id; this.rig = buildRig(CHAR[id].body); if (NYATA) { this.rig.off[J.lids] = g.lids; this.rig.off[J.mouth] = g.mouth; } this.tubuh = ukur(g, this.rig); this.sol = makeSolver(this.rig, this.tubuh);
+    this.id = id; this.rig = buildRig(CHAR[id].body); if (NYATA) { this.rig.off[J.lids] = g.lids; this.rig.off[J.mouth] = g.mouth; } naikkan(this.rig, g.naik); this.tubuh = ukur(g, this.rig); this.sol = makeSolver(this.rig, this.tubuh);
     const m = this.mesh = new Mesh('badan-' + id, scene), vd = new VertexData();
     vd.positions = g.positions; vd.normals = g.normals; vd.colors = g.colors; vd.uvs = g.uvs; vd.indices = g.indices; vd.matricesIndices = g.mi; vd.matricesWeights = g.mw;
     vd.applyToMesh(m); m.useVertexColors = true; m.hasVertexAlpha = false; m.numBoneInfluencers = 4; m.alwaysSelectAsActiveMesh = true; m.rotationQuaternion = new Quaternion(); m.isPickable = false;
@@ -85,6 +86,7 @@ export class Body {
     s.lq[J.hair] = this.hair; s.lq[J.cloth] = this.cloth;
     b[0].setPosition(tv.set(s.hip[0], s.hip[1], s.hip[2]), 0);
     const o = R.off[J.belly]; b[J.belly].setPosition(tv.set(o[0] + this.belly[0], o[1] + this.belly[1], o[2] + this.belly[2]), 0);
+    if (R.angkat) b[J.head].setPosition(tv.set(...R.off[J.head]), 0);
     for (let i = 0; i < b.length; i++) { if (i === J.mouth || i === J.belly) continue; const q = s.lq[i]; b[i].setRotationQuaternion(tq.set(q[0], q[1], q[2], q[3]), 0); }
     const mo = Math.max(0, Math.min(1.25, c[40]));
     if (NYATA) b[J.mouth].setRotationQuaternion(tq.set(Math.sin(mo * 0.15), 0, 0, Math.cos(mo * 0.15)), 0); // rahang

@@ -160,7 +160,7 @@ const PEMBUAT = {
     return [m, d];
   },
 
-  // Kang Masak, juru masak Dapur Gizi: badan dan celana Mas Wajan, wajah bulat ramah berkumis melintir, topi koki tinggi, celemek hijau
+  // Kang Koki, juru masak Dapur Gizi: badan dan celana Mas Wajan, wajah bulat ramah berkumis melintir, topi koki tinggi, celemek hijau
   async koki(C) {
     const m = baca('nasgor'), lama = CHAR.nasgor.body, baru = CHAR.koki.body, d = await C.buka('nasgor'), muka = await C.buka('sultan'), kaos = await C.buka('kost'), mk = baca('kost');
     buang(m, 1, (k) => k.lo[1] > 1.64); buang(m, 3, (k) => k.hi[1] < 1); // ikat kepala, dan tulisan di saku yang selalu terlipat paha

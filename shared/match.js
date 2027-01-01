@@ -385,6 +385,7 @@ export class Match extends Fight {
     if (play && f.t > 0.3 && this.b.own === f.i && this.once(f, 'k')) { f.ax = Math.sin(f.yaw); f.az = Math.cos(f.yaw); const m = f.want !== undefined ? this.f[f.want] : null; this.oper(f, !m || this.dist(f, m) > 5.5); f.cd = 0.9; } if (f.t >= f.dur) this.set(f, 'free');
   }
   k_seleb(f, dt) { this.slide(f, dt, 5); }
+  k_sedih(f, dt) { this.slide(f, dt, 5); } // tanpa ini sisa kecepatan saat gol tidak pernah habis: badannya digambar maju-mundur (bergetar)
 
   // ---------- bola
   carry() { // bola menempel pada penguasanya

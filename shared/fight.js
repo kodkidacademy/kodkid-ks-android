@@ -192,7 +192,7 @@ export class Fight {
   }
   st_down(f, dt, press) { this.slide(f, dt, 9); f.dur -= press.length * 0.09; if (f.t >= f.dur && this.phase !== 'end') this.set(f, 'getup', f.face, DUR.getup); }
   st_getup(f) { if (f.t >= f.dur) { f.inv = 0.45; this.set(f, 'free'); } }
-  st_kickout(f) { if (f.t >= f.dur) this.set(f, 'free'); }
+  st_kickout(f, dt) { this.slide(f, dt, 6); if (f.t >= f.dur) this.set(f, 'free'); }
 
   // ---------- cengkeraman
   grab(a, v) {
@@ -264,7 +264,7 @@ export class Fight {
   // ---------- jurus spesial
   area(f, r, deg, fn) { for (const o of this.f) if (this.foe(f, o) && !SAFE.has(o.st) && this.dist(f, o) < r && this.facing(f, o, deg)) fn(o); }
   st_spc(f, dt) {
-    const t = f.t, go = (v) => { f.vx = Math.sin(f.yaw) * v; f.vz = Math.cos(f.yaw) * v; f.x += f.vx * dt; f.z += f.vz * dt; return this.bounds(f); };
+    const x0 = f.x, z0 = f.z, t = f.t, go = (v) => { f.vx = Math.sin(f.yaw) * v; f.vz = Math.cos(f.yaw) * v; f.x += f.vx * dt; f.z += f.vz * dt; return this.bounds(f); };
     const aim = (r) => { const o = this.nearest(f, (q) => !LYING.has(q.st), 7) || this.nearest(f, null, 7); if (o) f.yaw += clamp(angDiff(Math.atan2(o.x - f.x, o.z - f.z), f.yaw), -r * dt, r * dt); return o; };
     const ram = (r, dmg, p, all) => { let n = 0; this.area(f, r, 85, (o) => { if (f.done['o' + o.i]) return; f.done['o' + o.i] = 1; if (this.strike(f, o, dmg, LYING.has(o.st) ? 'down' : 'launch', 'gut', p)) n++; }); return n && !all; };
     switch (f.mv) {
@@ -312,6 +312,7 @@ export class Fight {
       }
       case 'pegawai': { if (t < 0.45) { const o = aim(10); if (o && this.dist(f, o) > 0.95) go(6); } else if (t < 1.8) { aim(5); const k = Math.floor((t - 0.45) / 0.13); if (this.once(f, 'p' + k)) this.area(f, 1.4, 70, (o) => { this.strike(f, o, 2.1, LYING.has(o.st) ? 'down' : 'light', k % 2 ? 'head' : 'gut'); if (o.st === 'hit') { o.dur = 0.5; o.vx *= 0.3; o.vz *= 0.3; } o.stun = 0; }); } else if (t > 1.95 && this.once(f, 'u')) this.area(f, 1.6, 75, (o) => this.strike(f, o, 11, LYING.has(o.st) ? 'down' : 'launch', 'chin', 1.15)); break; }
     }
+    if (f.x === x0 && f.z === z0) f.vx = f.vz = 0; // diam di tempat: jangan laporkan sisa kecepatan, nanti badannya digambar bergetar
     if (f.t >= f.dur) { f.y = 0; this.set(f, 'free'); }
   }
 

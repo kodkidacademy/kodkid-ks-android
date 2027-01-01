@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { bundel } from './build.js';
+import { bundel, terpakai } from './build.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), di = (...p) => path.join(ROOT, ...p); if (fs.existsSync(di('.env'))) process.loadEnvFile(di('.env'));
 const arg = process.argv.slice(2), rilis = arg.includes('--rilis'), server = (arg.find((a) => !a.startsWith('--')) || process.env.APP_SERVER || 'https://ks.kodkid.net').replace(/\/+$/, ''), stop = (t) => { console.error(t); process.exit(1); };
@@ -16,7 +16,7 @@ if (!/^https?:\/\/[^/\s]+/.test(server)) stop('Alamat server belum ada. Contoh: 
 
 // 1. isi aplikasi = public/ + game.js yang tahu alamat server
 fs.mkdirSync(di('dist-app'), { recursive: true }); for (const f of fs.readdirSync(di('dist-app'))) fs.rmSync(di('dist-app', f), { recursive: true, force: true }); // foldernya dibiarkan: bisa sedang dibuka program lain
-fs.cpSync(di('public'), di('dist-app'), { recursive: true, filter: (f) => path.basename(f) !== 'game.js' && path.basename(f) !== 'manifest.webmanifest' }); await bundel(di('dist-app/game.js'), server);
+fs.cpSync(di('public'), di('dist-app'), { recursive: true, filter: (f) => path.basename(f) !== 'game.js' && path.basename(f) !== 'manifest.webmanifest' && terpakai(f) }); await bundel(di('dist-app/game.js'), server);
 fs.writeFileSync(di('dist-app/index.html'), fs.readFileSync(di('dist-app/index.html'), 'utf8').replace(/<link rel="manifest"[^>]*>\s*/, ''));
 
 // 2. salin ke proyek Android

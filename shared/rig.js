@@ -1,6 +1,10 @@
 // Definisi kerangka. Pose nol: lengan & kaki lurus ke bawah, wajah ke +Z, kanan karakter = +X.
 import { D2R, add, qmul, qrot, qz } from './m3.js';
 
+// Saklar desain karakter: false = kepala melayang tanpa leher (model chars-t, dibuat tools/leher.js), true = desain lama dengan leher.
+// Desain lama tersimpan utuh di public/assets/chars-r; setelah mengubah saklar, jalankan npm run build.
+export const LEHER = false;
+
 export const J = {};
 const ORDER = [
   ['hips', null], ['spine', 'hips'], ['chest', 'spine'], ['neck', 'chest'], ['head', 'neck'],

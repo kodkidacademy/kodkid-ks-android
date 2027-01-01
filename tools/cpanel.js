@@ -4,10 +4,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { terpakai } from './build.js';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), OUT = path.join(ROOT, 'kunuha-cpanel.zip');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ks-'));
 try {
-  for (const f of ['app.cjs', 'server', 'shared', 'public']) fs.cpSync(path.join(ROOT, f), path.join(tmp, f), { recursive: true });
+  for (const f of ['app.cjs', 'server', 'shared', 'public']) fs.cpSync(path.join(ROOT, f), path.join(tmp, f), { recursive: true, filter: terpakai });
   const { name, version, type, dependencies } = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   fs.writeFileSync(path.join(tmp, 'package.json'), JSON.stringify({ name, version, private: true, type, main: 'app.cjs', scripts: { start: 'node app.cjs' }, dependencies }, null, 2));
   fs.copyFileSync(path.join(ROOT, 'package-lock.json'), path.join(tmp, 'package-lock.json'));

@@ -17,7 +17,7 @@ const kiperSah = (id) => id === 'acak' || bebas(id);
 export class Room {
   // onMain(): pertandingan dimulai; onSkor(m, rows): pertandingan sah selesai
   constructor({ code = null, onMain, onSkor } = {}) {
-    Object.assign(this, { code, onMain, onSkor }); this.slots = Array(SLOTS).fill(null); this.cfg = { endless: false, time: 180, level: 1, arena: 'gedung', rompi: true, lang: 'id', kiper: ['acak', 'acak'] }; this.host = null; this.sim = null; this.skip = new Set();
+    Object.assign(this, { code, onMain, onSkor }); this.slots = Array(SLOTS).fill(null); this.cfg = { endless: false, time: 180, level: 1, arena: 'gedung', rompi: false, lang: 'id', kiper: ['acak', 'acak'] }; this.host = null; this.sim = null; this.skip = new Set();
   }
   humans() { return this.slots.filter((s) => s && s.c).map((s) => s.c); }
   send(o) { for (const c of this.humans()) c.send(o); }
