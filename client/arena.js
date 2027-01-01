@@ -15,6 +15,10 @@ const THEME = {
     shirts: ['#b71c1c', '#1565c0', '#2e7d32', '#f9a825', '#4e342e', '#37474f', '#ef6c00', '#6a1b9a', '#00838f', '#e0e0e0'], gear: [['kupluk', 0.28, '#c62828', '#1565c0', '#f9a825', '#2e7d32', '#ececec'], ['syal', 0.22, '#e53935', '#fdd835', '#1e88e5', '#8e24aa'], ['kerudung', 0.18, '#5d4037', '#283593', '#00695c', '#ad1457'], ['caping', 0.08, '#dcbc72']] },
   pantai: { clear: [0.5, 0.78, 0.93], fog: [0.72, 0.87, 0.94], dens: 0.006, hemi: [1.35, [0.95, 0.97, 1], [0.5, 0.45, 0.34]], key: [3.7, [1, 0.94, 0.8]], rim: [1.5, [1, 0.86, 0.66]], beam: 0.008, tribun: '#b98b4e',
     shirts: ['#ff5d5d', '#ffd23f', '#22b8cf', '#ff922b', '#ffffff', '#51cf66', '#f06595', '#845ef7', '#e8b88a', '#c98f63'], gear: [['caping', 0.2, '#e2c27a', '#f0dca4'], ['kacamata', 0.2, '#111418', '#3a1f5c'], ['ban', 0.12, '#ff5d5d', '#22b8cf', '#ffd23f', '#f06595'], ['topi', 0.12, '#ffffff', '#ff922b', '#1e88e5'], ['kerudung', 0.12, '#ffd6e0', '#b2f2ff', '#fff3bf'], ['balon', 0.05, '#e53935', '#fdd835', '#43a047', '#1e88e5']] },
+  parkiran: { clear: [0.93, 0.62, 0.42], fog: [0.93, 0.68, 0.5], dens: 0.0075, hemi: [1.2, [1, 0.88, 0.8], [0.38, 0.32, 0.36]], key: [3.3, [1, 0.87, 0.68]], rim: [2.1, [1, 0.6, 0.38]], beam: 0.03, tribun: '#4a5560',
+    shirts: ['#c8352b', '#22939c', '#f0b41c', '#2c3e50', '#6d4c41', '#1e8449', '#e8e6df', '#37474f', '#ef6c00', '#283593'], gear: [['topi', 0.3, '#c8352b', '#17315f', '#1d8a4a', '#f2f2ee'], ['syal', 0.24, '#f2f2ee', '#7fb7d8', '#f4c6c0'], ['peci', 0.06, '#16161a'], ['kacamata', 0.08, '#151515'], ['kerudung', 0.1, '#d14b6a', '#00695c', '#f2efe6']] },
+  dapur: { clear: [0.55, 0.6, 0.58], fog: [0.78, 0.82, 0.78], dens: 0.008, hemi: [1.25, [1, 0.98, 0.93], [0.42, 0.4, 0.36]], key: [3.2, [1, 0.95, 0.85]], rim: [1.7, [1, 0.82, 0.6]], beam: 0.02, tribun: '#7f8c94',
+    shirts: ['#f4f4ef', '#f4f4ef', '#e4ece6', '#1d8a4a', '#2fae66', '#f07a1c', '#f2c230', '#3a7bd5', '#ffffff', '#c0392b'], gear: [['koki', 0.34, '#ffffff', '#ffffff', '#f3f3ee'], ['kerudung', 0.16, '#1d8a4a', '#ffffff', '#f07a1c'], ['syal', 0.14, '#f07a1c', '#1d8a4a', '#e53935'], ['topi', 0.08, '#1d8a4a', '#f07a1c']] },
 };
 
 export class Arena {
@@ -34,20 +38,31 @@ export class Arena {
   cast(m) { this.shadow.addShadowCaster(m); }
 
   // ---------- lapangan: aspal bercat dengan coretan jalanan
-  lapangan() {
-    const s = this.scene, W = this.low ? 1024 : 2048, t = this.tex(W, Math.round((W * HW) / HL), (g, w, h) => {
-      const m = w / (HL * 2), X = (x) => (x + HL) * m, Y = (z) => (HW - z) * m, rnd = Math.random; g.fillStyle = '#2f7f8c'; g.fillRect(0, 0, w, h);
+  cat(gaya) { // cat lapangan: aspal biasa, lantai ubin dapur, atau petak parkir truk
+    const t = this.lap, g = t.getContext(), { width: w, height: h } = t.getSize(), ubin = gaya === 'dapur', parkir = gaya === 'parkiran'; this.lantai = gaya; {
+      const m = w / (HL * 2), X = (x) => (x + HL) * m, Y = (z) => (HW - z) * m, rnd = Math.random; g.fillStyle = ubin ? '#5d9c7c' : parkir ? '#4a4f59' : '#2f7f8c'; g.fillRect(0, 0, w, h);
       g.fillStyle = '#d9503f'; g.fillRect(0, 0, X(-HL + 3.4), h); g.fillStyle = '#2d56a8'; g.fillRect(X(HL - 3.4), 0, w, h); // daerah kiper: merah & biru
-      g.save(); g.globalAlpha = 0.5; for (const [c, x, z, r, k] of [['#f2c230', -5, 4.2, 1.5, 0.4], ['#f2c230', 5.2, -4.3, 1.7, 2.1], ['#37a3a3', 4.4, 3.9, 2, 1], ['#256876', -4.6, -3.8, 2.2, 3]]) { g.fillStyle = c; g.beginPath(); for (let i = 0; i <= 60; i++) { const a = (i / 60) * PI * 2, q = r * (1 + 0.22 * Math.sin(a * 5 + k) + 0.12 * Math.sin(a * 9)); g.lineTo(X(x + Math.cos(a) * q), Y(z + Math.sin(a) * q)); } g.fill(); } g.restore();
+      if (ubin) { const q = 0.5 * m; for (let i = 0; i * q < w; i++) for (let j = 0; j * q < h; j++) { g.fillStyle = (i + j) % 2 ? `rgba(255,255,240,${0.17 + rnd() * 0.05})` : `rgba(10,40,30,${rnd() * 0.07})`; g.fillRect(i * q, j * q, q, q); } g.strokeStyle = 'rgba(20,45,38,.42)'; g.lineWidth = 0.02 * m; g.beginPath(); for (let x = 0; x < w; x += q) { g.moveTo(x, 0); g.lineTo(x, h); } for (let y = 0; y < h; y += q) { g.moveTo(0, y); g.lineTo(w, y); } g.stroke(); }
+      if (parkir) { // petak parkir bergaris di kedua sisi, panah jalur, garis kuning larangan, dan nomor petak
+        g.strokeStyle = 'rgba(245,243,232,.8)'; g.lineWidth = 0.09 * m; g.beginPath(); for (let x = -6; x <= 6.01; x += 2) for (const k of [-1, 1]) { g.moveTo(X(x), Y(k * HW)); g.lineTo(X(x + 0.5), Y(k * 3.7)); } for (const k of [-1, 1]) { g.moveTo(X(-5.5), Y(k * 3.7)); g.lineTo(X(6.5), Y(k * 3.7)); } g.stroke();
+        g.fillStyle = 'rgba(245,243,232,.75)'; g.font = `${0.62 * m}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; for (let i = 0; i < 6; i++) for (const k of [-1, 1]) g.fillText(`T${i + (k > 0 ? 1 : 7)}`, X(-4.72 + i * 2), Y(k * 4.75));
+        for (const k of [-1, 1]) { g.save(); g.translate(X(k * 4.4), Y(-k * 1.75)); g.scale(k * m, m); g.beginPath(); for (const [a, b] of [[-1.1, -0.13], [0.3, -0.13], [0.3, -0.42], [1.1, 0], [0.3, 0.42], [0.3, 0.13], [-1.1, 0.13]]) g.lineTo(a, b); g.fill(); g.restore(); }
+        g.save(); g.strokeStyle = 'rgba(245,190,40,.85)'; g.lineWidth = 0.14 * m; for (const k of [-1, 1]) { const x0 = X(k * (HL - 3.4) - 0.28), q = 0.56 * m; g.save(); g.beginPath(); g.rect(x0, 0, q, h); g.clip(); g.beginPath(); for (let y = -q; y < h + q; y += 0.42 * m) { g.moveTo(x0 - 4, y + q); g.lineTo(x0 + q + 4, y); } g.stroke(); g.restore(); } g.restore();
+        for (let i = 0; i < 9; i++) { const x = rnd() * w, y = rnd() * h, r = (0.18 + rnd() * 0.42) * m, o = g.createRadialGradient(x, y, 0, x, y, r); o.addColorStop(0, 'rgba(12,12,18,.5)'); o.addColorStop(0.7, 'rgba(12,12,18,.28)'); o.addColorStop(1, 'rgba(12,12,18,0)'); g.fillStyle = o; g.fillRect(x - r, y - r, r * 2, r * 2); } // tetesan oli
+        g.strokeStyle = 'rgba(14,15,20,.22)'; g.lineWidth = 0.2 * m; for (const [a, b, c, d] of [[-7, -2, -1, 1.2], [1, 2.4, 7, -0.6]]) for (const o of [0, 0.75]) { g.beginPath(); g.moveTo(X(a), Y(b + o)); g.bezierCurveTo(X(a + 2.4), Y(b + o), X(c - 2), Y(d + o), X(c), Y(d + o)); g.stroke(); } // jejak ban
+      } g.save(); g.globalAlpha = 0.5; for (const [c, x, z, r, k] of parkir ? [] : ubin ? [['#e08a2a', -5, 4.2, 1.2, 0.4], ['#c9472c', 5.2, -4.3, 1.3, 2.1], ['#e8c04a', 4.4, 3.9, 0.9, 1], ['#dff0e6', -4.6, -3.8, 1.5, 3]] : [['#f2c230', -5, 4.2, 1.5, 0.4], ['#f2c230', 5.2, -4.3, 1.7, 2.1], ['#37a3a3', 4.4, 3.9, 2, 1], ['#256876', -4.6, -3.8, 2.2, 3]]) { g.fillStyle = c; g.beginPath(); for (let i = 0; i <= 60; i++) { const a = (i / 60) * PI * 2, q = r * (1 + 0.22 * Math.sin(a * 5 + k) + 0.12 * Math.sin(a * 9)); g.lineTo(X(x + Math.cos(a) * q), Y(z + Math.sin(a) * q)); } g.fill(); } g.restore();
       for (let i = 0; i < 5200; i++) { g.fillStyle = rnd() < 0.6 ? `rgba(15,20,30,${rnd() * 0.13})` : `rgba(255,255,255,${rnd() * 0.08})`; const q = 1 + rnd() * 3; g.fillRect(rnd() * w, rnd() * h, q, q); }
       for (let i = 0; i < 46; i++) { g.fillStyle = `rgba(20,24,34,${rnd() * 0.07})`; g.beginPath(); g.ellipse(rnd() * w, rnd() * h, 20 + rnd() * 110, 10 + rnd() * 40, rnd() * 3, 0, 7); g.fill(); }
-      g.strokeStyle = 'rgba(18,24,36,.4)'; g.lineWidth = 2; for (let i = 0; i < 9; i++) { let x = rnd() * w, y = rnd() * h; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 7; k++) { x += (rnd() - 0.5) * 120; y += (rnd() - 0.5) * 90; g.lineTo(x, y); } g.stroke(); } // retak aspal
+      g.strokeStyle = 'rgba(18,24,36,.4)'; g.lineWidth = 2; for (let i = 0; i < (ubin ? 3 : 9); i++) { let x = rnd() * w, y = rnd() * h; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 7; k++) { x += (rnd() - 0.5) * 120; y += (rnd() - 0.5) * 90; g.lineTo(x, y); } g.stroke(); } // retak aspal
       g.strokeStyle = '#f4f2e8'; g.lineWidth = 0.1 * m; g.strokeRect(0.12 * m, 0.12 * m, w - 0.24 * m, h - 0.24 * m); g.beginPath(); g.moveTo(X(0), 0); g.lineTo(X(0), h); g.stroke();
       for (const k of [-1, 1]) { g.beginPath(); g.arc(X(k * HL), Y(0), LINGKAR * m, k < 0 ? -PI / 2 : PI / 2, k < 0 ? PI / 2 : PI * 1.5); g.stroke(); g.beginPath(); g.arc(X(k * (HL - 4.4)), Y(0), 0.1 * m, 0, 7); g.fillStyle = '#f4f2e8'; g.fill(); }
       const cx = X(0), cy = Y(0); g.fillStyle = '#f7d436'; g.beginPath(); g.arc(cx, cy, 1.9 * m, 0, 7); g.fill(); g.lineWidth = 0.12 * m; g.stroke(); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
       const tx = (a, px, y, c, o, lw) => { g.font = `${px * m}px ${FONT}`; g.lineWidth = lw * m; g.strokeStyle = o; g.strokeText(a, cx, cy + y * m); g.fillStyle = c; g.fillText(a, cx, cy + y * m); };
       tx('KUNUHA', 0.86, -0.3, '#e2312d', '#ffffff', 0.26); tx('KUNUHA', 0.86, -0.3, '#e2312d', '#16306f', 0.1); tx('STREET SOCCER', 0.46, 0.55, '#16306f', '#ffffff', 0.1);
-    });
+    } t.update();
+  }
+  lapangan() {
+    const s = this.scene, W = this.low ? 1024 : 2048, t = this.lap = this.tex(W, Math.round((W * HW) / HL), () => {}); this.cat('');
     const m = this.pbr('lapangan', '#c9cbd0', 0.86); m.albedoTexture = t; const f = MeshBuilder.CreateGround('lapangan', { width: HL * 2, height: HW * 2 }, s); f.material = m; f.receiveShadows = true;
     const a = this.tex(256, 256, (g) => this.concrete(g)); a.uScale = 10; a.vScale = 6; const am = this.pbr('aspal', '#ffffff', 0.85); am.albedoTexture = a; const o = MeshBuilder.CreateGround('pinggir', { width: X0 * 2, height: Z0 * 2 }, s); o.position.y = -0.008; o.material = am; o.receiveShadows = true;
   }
@@ -67,8 +82,8 @@ export class Arena {
     const m = new StandardMaterial('kawat', this.scene); m.diffuseTexture = t; m.useAlphaFromDiffuseTexture = true; m.emissiveColor = new Color3(0.35, 0.36, 0.4); m.specularColor = Color3.Black(); m.alpha = alpha; m.backFaceCulling = false; m.disableDepthWrite = true; return m;
   }
   pagar() {
-    const s = this.scene, km = this.kawat(0.62, 5, '#cdd3dc'), kd = this.kawat(0.065, 4, '#e8ecf2'), tiang = [], X = HL + 0.06, Z = HW + 0.06;
-    this.jaring(50, 11, (u, v) => [lerp(-HL, HL, u), v * PAGAR, HW], [0, 0, 1], km, undefined, [21, 4.4]); this.jaring(30, 8, (u, v) => [lerp(-HL, HL, u), v * PAGAR, -HW], [0, 0, 1], kd, undefined, [21, 4.4]); // sisi kamera nyaris tembus pandang
+    const s = this.scene, km = this.kawat(0.62, 5, '#cdd3dc'), tiang = [], X = HL + 0.06, Z = HW + 0.06;
+    this.jaring(50, 11, (u, v) => [lerp(-HL, HL, u), v * PAGAR, HW], [0, 0, 1], km, undefined, [21, 4.4]); // sisi kamera sengaja tanpa kawat supaya pandangan bersih
     for (const k of [-1, 1]) this.jaring(32, 11, (u, v) => [k * HL, v * PAGAR, lerp(-HW, HW, u)], [1, 0, 0], km, (u, v) => Math.abs(u - 0.5) < 0.125 && v < 5 / 11, [12.4, 4.4]);
     const bar = (x0, y0, z0, x1, y1, z1, d) => { const a = new Vector3(x0, y0, z0), b = new Vector3(x1, y1, z1), m = MeshBuilder.CreateCylinder('tiang', { height: Vector3.Distance(a, b), diameter: d, tessellation: 8 }, s); m.position = a.add(b).scale(0.5); if (x0 !== x1) m.rotation.z = PI / 2; else if (z0 !== z1) m.rotation.x = PI / 2; tiang.push(m); };
     for (let i = 0; i <= 7; i++) bar(-HL + i * 3, 0, Z, -HL + i * 3, PAGAR, Z, 0.09); bar(-HL, PAGAR, Z, HL, PAGAR, Z, 0.08);
@@ -109,7 +124,7 @@ export class Arena {
     this.hemi.intensity = T.hemi[0]; this.hemi.diffuse = new Color3(...T.hemi[1]); this.hemi.groundColor = new Color3(...T.hemi[2]);
     this.key.intensity = T.key[0]; this.key.diffuse = new Color3(...T.key[1]); this.rim.intensity = T.rim[0]; this.rim.diffuse = new Color3(...T.rim[1]); this.beamMat.alpha = T.beam;
     const em = (this.em = new StandardMaterial('latar', s)); em.specularColor = Color3.Black(); em.maxSimultaneousLights = 3; this.own(em);
-    this.ground(id); this[id](); this.crowd(T);
+    this.ground(id); this[id](); this.crowd(T); const lantai = ['dapur', 'parkiran'].includes(id) ? id : ''; if (this.lantai !== lantai) this.cat(lantai);
   }
   suasana() { const T = THEME[this.id]; this.rim.diffuse = new Color3(...T.rim[1]); this.led.emissiveColor = C('#e2312d'); } // pulihkan lampu setelah RUSUH
   own(x) { (x.getActiveTextures ? this.mats : this.env).push(x); return x; } // material dibuang terpisah supaya tidak dua kali
@@ -129,20 +144,22 @@ export class Arena {
     const p = this.own(MeshBuilder.CreatePlane('papan', { width: w, height: h, sideOrientation: Mesh.DOUBLESIDE }, s)), m = new StandardMaterial('papan', s); m.diffuseTexture = t; m.emissiveTexture = t; m.emissiveColor = new Color3(glow, glow, glow); m.specularColor = Color3.Black(); p.material = m; p.position.set(x, y, z); p.rotation.y = ry ?? Math.atan2(x, z); p.isPickable = false; return p;
   }
   ground(id) { // tanah di luar lapangan
-    const s = this.scene, big = id === 'gedung' ? 70 : 150, f = this.own(MeshBuilder.CreateGround('tanah', { width: big, height: big }, s)), rnd = Math.random; f.position.y = -0.03; f.isPickable = false;
+    const s = this.scene, big = id === 'gedung' || id === 'dapur' ? 70 : 150, f = this.own(MeshBuilder.CreateGround('tanah', { width: big, height: big }, s)), rnd = Math.random; f.position.y = -0.03; f.isPickable = false;
     const draw = {
       gedung: (g) => this.concrete(g),
       gunung: (g) => { g.fillStyle = '#4f7d34'; g.fillRect(0, 0, 256, 256); const c = ['rgba(40,80,25,.5)', 'rgba(110,160,60,.45)', 'rgba(170,190,80,.4)']; for (let i = 0; i < 900; i++) { g.strokeStyle = c[i % 3]; g.lineWidth = 2; const x = rnd() * 256, y = rnd() * 256; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rnd() - 0.5) * 6, y - 5 - rnd() * 6); g.stroke(); } },
       pantai: (g) => { g.fillStyle = '#e9d3a0'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 2600; i++) { g.fillStyle = rnd() < 0.5 ? 'rgba(170,130,70,.22)' : 'rgba(255,248,220,.3)'; g.fillRect(rnd() * 256, rnd() * 256, 2, 2); } g.strokeStyle = 'rgba(180,140,80,.16)'; g.lineWidth = 4; for (let i = 0; i < 7; i++) { g.beginPath(); for (let x = 0; x <= 256; x += 16) g.lineTo(x, i * 37 + 8 * Math.sin((x / 256) * PI * 4 + i)); g.stroke(); } },
+      dapur: (g) => { for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { g.fillStyle = (i + j) % 2 ? '#cfd6cf' : '#8fb79c'; g.fillRect(i * 64, j * 64, 64, 64); g.strokeStyle = 'rgba(70,90,80,.5)'; g.lineWidth = 3; g.strokeRect(i * 64, j * 64, 64, 64); } for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(60,70,60,${rnd() * 0.1})`; g.fillRect(rnd() * 256, rnd() * 256, 3, 3); } }, // ubin dapur
+      parkiran: (g) => { g.fillStyle = '#565a62'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 2600; i++) { g.fillStyle = rnd() < 0.55 ? 'rgba(20,22,30,.2)' : 'rgba(235,225,210,.13)'; g.fillRect(rnd() * 256, rnd() * 256, 2, 2); } g.fillStyle = 'rgba(245,240,225,.7)'; g.fillRect(0, 0, 7, 190); }, // aspal bergaris petak
     }[id];
-    const t = this.tex(256, 256, draw); t.uScale = t.vScale = { gedung: 28, gunung: 54, pantai: 40 }[id]; const m = this.pbr('tanah', '#ffffff', 0.85); m.albedoTexture = t; f.material = m;
+    const t = this.tex(256, 256, draw); t.uScale = t.vScale = { gedung: 28, gunung: 54, pantai: 40, dapur: 18, parkiran: 26 }[id]; const m = this.pbr('tanah', '#ffffff', 0.85); m.albedoTexture = t; f.material = m;
   }
   langit(a, b, c) { // kubah langit bergradasi
     const s = this.scene, sk = this.tex(32, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, a); gr.addColorStop(0.42, b); gr.addColorStop(0.5, c); gr.addColorStop(1, c); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
     const dome = this.own(MeshBuilder.CreateSphere('langit', { diameter: 160, segments: 16, sideOrientation: Mesh.BACKSIDE }, s)), dm = new StandardMaterial('langit', s); dm.disableLighting = true; dm.emissiveTexture = sk; dm.fogEnabled = false; dome.material = dm; dome.isPickable = false;
   }
-  awan(R, n) {
-    const cm = new StandardMaterial('awan', this.scene); cm.disableLighting = true; cm.emissiveColor = new Color3(1, 1, 1); cm.alpha = 0.82; cm.fogEnabled = false; this.own(cm); const cl = [];
+  awan(R, n, warna = [1, 1, 1]) {
+    const cm = new StandardMaterial('awan', this.scene); cm.disableLighting = true; cm.emissiveColor = new Color3(...warna); cm.alpha = 0.82; cm.fogEnabled = false; this.own(cm); const cl = [];
     for (let i = 0; i < n; i++) { const a = R() * PI * 2, d = 42 + R() * 20, x = Math.sin(a) * d, z = Math.cos(a) * d, y = 17 + R() * 16; for (let j = 0; j < 3; j++) cl.push(['sph', [9 + R() * 6, 2.4 + R() * 1.6, 5 + R() * 3, 6], [x + (j - 1) * 4, y + R(), z + (R() - 0.5) * 2], [0, 0, 0], '#ffffff']); }
     const c = this.own(this.kit('awan', cl, cm)); this.anim.push((dt) => { c.rotation.y += dt * 0.004; });
   }
@@ -194,6 +211,89 @@ export class Arena {
     const cam = this.own(this.kit('camar', [['box', [0.8, 0.04, 0.22], [0.36, 0.08, 0], [0, 0, 0.3], '#ffffff'], ['box', [0.8, 0.04, 0.22], [-0.36, 0.08, 0], [0, 0, -0.3], '#ffffff'], ['sph', [0.2, 0.18, 0.6, 5], n0, n0, '#f2f2ee']])), gulls = [cam, ...Array.from({ length: 5 }, () => this.own(cam.clone('camar')))].map((m, i) => ({ m, a: i * 1.1, r: 9 + i * 2.4, y: 8.5 + (i % 3) * 1.3, v: 0.16 + (i % 3) * 0.04 }));
     this.anim.push((dt) => { for (const g of gulls) { g.a += g.v * dt; g.m.position.set(Math.sin(g.a) * g.r * 1.6, g.y + Math.sin(g.a * 3) * 0.6, 22 + Math.cos(g.a) * g.r * 0.6); g.m.rotation.set(0, g.a + PI / 2, 0.25); g.m.scaling.y = 1 + Math.sin(w * 7 + g.r) * 1.4; } });
   }
+  dapur() { // dapur umum raksasa: panci sebesar mobil di atas kompor, ban berjalan penuh ompreng, rak, dan karung beras
+    const s = this.scene, low = this.low, n0 = [0, 0, 0], p = [], D = 21.5, X = 26, H = 13, UBIN = '#eef1ea', HIJAU = '#1d8a4a', BAJA = '#b9c2c8', GELAP = '#5e6970', SG = low ? 14 : 22;
+    p.push(['box', [X * 2, H, 0.5], [0, H / 2, D], n0, UBIN], ['box', [0.5, H, 60], [-X, H / 2, 0], n0, UBIN], ['box', [0.5, H, 60], [X, H / 2, 0], n0, UBIN], ['box', [X * 2, 0.3, 46], [0, 13.1, 3], n0, '#dfe4dc'], ['box', [X * 2, 1.1, 0.2], [0, 3.2, D - 0.3], n0, HIJAU]);
+    for (let y = 4.6; y < H; y += 0.95) { p.push(['box', [X * 2, 0.035, 0.06], [0, y, D - 0.27], n0, '#c3cbc2']); for (const k of [-1, 1]) p.push(['box', [0.06, 0.035, 60], [k * (X - 0.27), y, 0], n0, '#c3cbc2']); } for (let x = -25; x <= 25; x += 0.95) p.push(['box', [0.035, 8.6, 0.06], [x, 8.6, D - 0.27], n0, '#c3cbc2']);
+    for (const k of [-1, 1]) { p.push(['box', [0.2, 1.1, 60], [k * (X - 0.3), 3.2, 0], n0, HIJAU]); for (let z = -16; z <= 18; z += 0.95) p.push(['box', [0.06, 8.6, 0.035], [k * (X - 0.27), 8.6, z], n0, '#c3cbc2']); }
+    for (let z = -10; z <= 16; z += 6.5) p.push(['cyl', [X * 2, 0.55, 0.55, 10], [0, 11.9, z], [0, 0, PI / 2], BAJA]); // pipa udara
+    // kompor raksasa: panci di atas meja baja, api biru di bawahnya, corong asap di atasnya
+    const api = [], uap = [], kuah = ['#d9822b', '#c8452c', '#e0b23a', '#7fae3a'];
+    [-19.5, -12.6, 12.6, 19.5].forEach((x, i) => {
+      p.push(['box', [6.2, 3.1, 3.6], [x, 1.55, 18.9], n0, '#d3dade'], ['box', [6.3, 0.18, 3.8], [x, 3.15, 18.9], n0, BAJA], ['box', [6.0, 0.08, 0.1], [x, 2.5, 17.05], n0, GELAP]); for (const q of [-2, 0, 2]) p.push(['cyl', [0.14, 0.42, 0.42, 10], [x + q, 2.75, 17.03], [PI / 2, 0, 0], '#e2312d']);
+      p.push(['cyl', [2.3, 4.0, 4.1, SG], [x, 4.75, 18.9], n0, BAJA], ['tor', [4.15, 0.2], [x, 5.9, 18.9], n0, '#e6ecef'], ['tor', [4.06, 0.12], [x, 4.2, 18.9], n0, '#8e999f'], ['cyl', [0.1, 3.85, 3.85, SG], [x, 5.8, 18.9], n0, kuah[i]]); for (const k of [-1, 1]) p.push(['tor', [0.95, 0.16], [x + k * 2.18, 5.15, 18.9], [PI / 2, 0, 0], GELAP]);
+      for (let q = 0; q < 6; q++) p.push(['sph', [0.5, 0.36, 0.5, 5], [x + Math.sin(q * 1.9) * 1.35, 5.88, 18.9 + Math.cos(q * 2.3) * 1.2], n0, ['#f07a1c', '#4f9a3a', '#f3e9d2'][q % 3]]); // wortel, sayur, bakso
+      p.push(['cyl', [1.7, 5.4, 1.6, 4], [x, 10.3, 18.9], [0, PI / 4, 0], '#cfd6da'], ['cyl', [2, 1.4, 1.4, 10], [x, 12, 18.9], n0, BAJA]); for (let q = 0; q < 12; q++) { const a = (q / 12) * PI * 2; api.push(['cyl', [0.42, 0.24, 0.02, 5], [x + Math.sin(a) * 1.7, 3.42, 18.9 + Math.cos(a) * 1.5], n0, '#ffffff']); } for (let q = 0; q < (low ? 2 : 4); q++) uap.push([x, 18.9, q / (low ? 2 : 4) + i * 0.13]);
+      const L = i % 2 ? 1 : -1; p.push(['cyl', [4.6, 0.16, 0.16, 6], [x + L * 1.5, 7.3, 18.6], [0, 0, -L * 0.42], '#9a6a3c']); // gagang pengaduk
+    });
+    // rak ompreng, karung beras, peti sayur, dan tabung gas di sisi gawang
+    for (const k of [-1, 1]) {
+      const x = k * 23.6; for (const z of [-3, 5]) { for (const y of [0.3, 2.2, 4.1, 6]) { p.push(['box', [2.2, 0.12, 6.4], [x, y, z], n0, BAJA]); if (y < 6) for (let q = 0; q < 4; q++) { const n = 6 + ((q * 7 + y * 3) | 0) % 5; for (let j = 0; j < (low ? 3 : n); j++) p.push(['box', [1.5, low ? 0.24 : 0.09, 1.15], [x, y + 0.14 + j * (low ? 0.36 : 0.15), z - 2.3 + q * 1.52], n0, j % 2 ? '#dfe5e8' : '#a9b4ba']); } } for (const a of [-3.1, 3.1]) for (const b of [-1, 1]) p.push(['box', [0.14, 7, 0.14], [x + b, 3.5, z + a], n0, GELAP]); }
+      for (let j = 0; j < 3; j++) for (let q = 0; q < 4 - j; q++) p.push(['sph', [2.3, 1.05, 1.5, 7], [k * 21.6, 0.5 + j * 0.85, 11 + q * 1.35 + j * 0.65], [0, (q % 2) * 0.12, 0], j % 2 ? '#e9dfc6' : '#f3ecd8']);
+      for (let q = 0; q < 3; q++) { const z = 16.4 + q * 0.2, X1 = k * (7.4 + q * 1.5); p.push(['box', [1.3, 0.8, 1.1], [X1, 3.55, z], n0, '#a8743d']); for (let j = 0; j < 5; j++) p.push(['sph', [0.5, 0.46, 0.5, 5], [X1 - 0.42 + (j % 3) * 0.42, 4.02, z - 0.2 + (j > 2 ? 0.4 : 0)], n0, [['#e2312d', '#f4574a'], ['#f07a1c', '#f59a3c'], ['#3f9a3a', '#63b84e']][q][j % 2]]); } // tomat, jeruk, sayur
+    } p.push(['box', [15.4, 3.15, 1.6], [0, 1.57, 16.6], n0, '#d3dade']);
+    this.still('dapur', p);
+    const nyala = (name, col, list) => { const m = new StandardMaterial(name, s); m.disableLighting = true; m.emissiveColor = new Color3(...col); this.own(m); return this.still(name, list, m); }; const fm = nyala('api', [0.35, 0.62, 1], api).material, neon = [], kaca = [];
+    for (let x = -18; x <= 18; x += 9) for (const z of [-4, 4, 12]) neon.push(['box', [2.6, 0.12, 0.5], [x, 11.2, z], n0, '#ffffff']); for (const k of [-1, 1]) for (let z = -13; z <= 17; z += 6) kaca.push(['box', [0.1, 2, 3.6], [k * (X - 0.32), 9.2, z], n0, '#ffffff']); nyala('neon', [1, 0.98, 0.9], neon); nyala('jendela', [0.78, 0.9, 0.98], kaca);
+    // ban berjalan di atas tribun seberang: ompreng penuh lauk lewat terus
+    const y = 4.55, Z = 15.75, L = 46, jalan = [['box', [L, 0.14, 1.3], [0, y, Z], n0, '#3b4247'], ['box', [L, 0.24, 0.1], [0, y + 0.02, Z - 0.7], n0, '#f2c230'], ['box', [L, 0.24, 0.1], [0, y + 0.02, Z + 0.7], n0, '#f2c230']]; for (let x = -21; x <= 21; x += 6) jalan.push(['box', [0.18, y, 0.9], [x, y / 2, Z], n0, GELAP]); this.still('ban', jalan);
+    const N = low ? 14 : 23, om = this.many('ompreng', [['box', [1.45, 0.1, 0.95], [0, 0.05, 0], n0, '#d5dce0'], ['box', [1.51, 0.05, 1.01], [0, 0.11, 0], n0, '#f2f6f7'], ['sph', [0.6, 0.42, 0.42, 6], [-0.32, 0.14, -0.2], n0, '#ffffff'], ['sph', [0.46, 0.3, 0.3, 6], [0.3, 0.15, -0.2], [0, 0.5, 0], '#a85a22'], ['sph', [0.44, 0.24, 0.32, 5], [-0.38, 0.12, 0.24], n0, '#4f9a3a'], ['sph', [0.3, 0.28, 0.3, 6], [0.08, 0.16, 0.25], n0, '#f5921e'], ['box', [0.24, 0.42, 0.24], [0.48, 0.3, 0.24], n0, '#e9f3ff']], Array.from({ length: N }, (_, i) => [-L / 2 + (i * L) / N, y + 0.1, Z])), M = new Float32Array(N * 16); let w = 0;
+    const um = new StandardMaterial('uap', s); um.disableLighting = true; um.emissiveColor = new Color3(1, 1, 1); um.alpha = 0.17; um.disableDepthWrite = true; this.own(um); const asap = uap.map(([x, z, u]) => { const m = this.own(MeshBuilder.CreateSphere('uap', { diameter: 2.2, segments: 6 }, s)); m.material = um; m.isPickable = false; return { m, x, z, u }; });
+    this.anim.push((dt) => {
+      w += dt; for (let i = 0; i < N; i++) { const x = ((((i * L) / N + w * 1.5) % L) + L) % L - L / 2; Matrix.Compose(Vector3.One(), Quaternion.Identity(), new Vector3(x, y + 0.1, Z)).copyToArray(M, i * 16); } om.thinInstanceSetBuffer('matrix', M, 16, false);
+      for (const a of asap) { a.u = (a.u + dt * 0.24) % 1; const k = Math.sin(a.u * PI); a.m.position.set(a.x + Math.sin(w * 0.9 + a.u * 5 + a.x) * 0.5, 6.1 + a.u * 3.6, a.z); a.m.scaling.setAll(0.35 + a.u * 0.95); a.m.visibility = k; } fm.emissiveColor.set(0.3 + 0.08 * Math.sin(w * 23), 0.58 + 0.08 * Math.sin(w * 17), 1);
+    });
+    this.sign('DAPUR GIZI', 8.6, 1.7, -16, 8.35, D - 3.9, 0, HIJAU, '#ffffff', 0.5); this.sign('MASAK BESAR HARI INI', 8.6, 1.7, 16, 8.35, D - 3.9, 0, '#f07a1c', '#ffffff', 0.5);
+    for (const k of [-1, 1]) this.sign(k < 0 ? 'CUCI TANGAN DULU!' : '10.000 OMPRENG / HARI', 7.6, 1.2, k * (X - 0.8), 7.35, 3, (k * PI) / 2, k < 0 ? '#1d4fbf' : HIJAU, '#ffffff', 0.45);
+  }
+  parkiran() { // tempat istirahat truk saat senja: deretan truk berlukisan bak, warung kopi, pos parkir, dan jalan layang yang ramai
+    const s = this.scene, low = this.low, n0 = [0, 0, 0], R = this.rand(77), p = [], KROM = '#dfe5e8', GELAP = '#2a2d31', SG = low ? 8 : 12, bulat = (name, col) => { const m = new StandardMaterial(name, s); m.disableLighting = true; m.emissiveColor = new Color3(...col); return this.own(m); };
+    this.langit('#2f3a80', '#d8657a', '#ffb267'); this.awan(R, low ? 7 : 12, [1, 0.74, 0.6]);
+    const mt = this.own(MeshBuilder.CreateDisc('matahari', { radius: 6.5, tessellation: 40 }, s)); mt.material = bulat('matahari', [1, 0.86, 0.5]); mt.material.fogEnabled = false; mt.position.set(-27, 15, 70); mt.isPickable = false;
+    // lukisan di bak truk, dibuat sekali per truk
+    const lukis = (kata, bawah, langit, gunung, x, y, z, w, h, ry = 0) => {
+      const t = this.tex(512, 300, (g, W, H) => {
+        const gr = g.createLinearGradient(0, 0, 0, H * 0.6); gr.addColorStop(0, langit[0]); gr.addColorStop(1, langit[1]); g.fillStyle = gr; g.fillRect(0, 0, W, H); g.fillStyle = '#fff1b0'; g.beginPath(); g.arc(W * 0.5, H * 0.36, 40, 0, 7); g.fill();
+        g.fillStyle = gunung; g.beginPath(); for (const [a, b] of [[0, 0.62], [0.2, 0.24], [0.36, 0.5], [0.5, 0.42], [0.64, 0.5], [0.8, 0.2], [1, 0.62]]) g.lineTo(a * W, b * H); g.fill(); g.fillStyle = '#ffffff'; for (const [a, b] of [[0.2, 0.24], [0.8, 0.2]]) { g.beginPath(); g.moveTo(a * W, b * H); g.lineTo((a + 0.045) * W, (b + 0.1) * H); g.lineTo(a * W, (b + 0.075) * H); g.lineTo((a - 0.045) * W, (b + 0.1) * H); g.fill(); }
+        g.fillStyle = '#3f9a3a'; g.fillRect(0, H * 0.6, W, H * 0.4); g.fillStyle = '#4b4f58'; g.beginPath(); g.moveTo(W * 0.48, H * 0.6); g.lineTo(W * 0.52, H * 0.6); g.lineTo(W * 0.72, H); g.lineTo(W * 0.28, H); g.fill();
+        g.fillStyle = 'rgba(15,18,30,.82)'; g.fillRect(0, H * 0.72, W, H * 0.28); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; const tulis = (a, px, yy, c, o) => { g.font = `${px}px ${FONT}`; px = Math.min(px, (px * W * 0.9) / g.measureText(a).width); g.font = `${px}px ${FONT}`; g.lineWidth = px * 0.2; g.strokeStyle = o; g.strokeText(a, W / 2, yy); g.fillStyle = c; g.fillText(a, W / 2, yy); };
+        tulis(kata, 84, H * 0.28, '#ffe14a', '#a01c14'); tulis(bawah, 58, H * 0.865, '#ffffff', '#15181f'); g.strokeStyle = '#ffd23c'; g.lineWidth = 12; g.strokeRect(6, 6, W - 12, H - 12);
+      });
+      const q = this.own(MeshBuilder.CreatePlane('lukisan', { width: w, height: h }, s)), m = new StandardMaterial('lukisan', s); m.diffuseTexture = t; m.emissiveTexture = t; m.emissiveColor = new Color3(0.42, 0.42, 0.42); m.specularColor = Color3.Black(); q.material = m; q.position.set(x, y, z); q.rotation.y = ry; q.isPickable = false;
+    };
+    // truk besar membelakangi lapangan
+    const lampu = [], truk = (x, z, warna, terpal, muatan) => {
+      p.push(['box', [5.5, 0.5, 9], [x, 1.5, z + 4.5], n0, GELAP], ['box', [5.7, 3.4, 8.6], [x, 3.75, z + 4.6], n0, warna], ['box', [5.9, 0.3, 0.4], [x, 5.5, z + 0.2], n0, KROM], ['box', [5.9, 0.3, 0.4], [x, 2.1, z + 0.2], n0, KROM], ['box', [5.2, 3.4, 2.6], [x, 5.2, z + 10.4], n0, warna]);
+      for (const k of [-1, 1]) { p.push(['box', [0.3, 3.9, 0.34], [x + k * 2.75, 3.8, z + 0.2], n0, KROM], ['box', [0.5, 0.36, 0.1], [x + k * 2.45, 1.62, z + 0.1], n0, '#ff3a2a'], ['cyl', [0.9, 1.9, 1.9, SG], [x + k * 2.1, 0.95, z + 2.2], [0, 0, PI / 2], '#17181b']); for (let q = 1; q < 5; q++) p.push(['box', [0.16, 3.4, 0.2], [x + k * 2.88, 3.8, z + q * 1.9], n0, KROM]); for (let q = 0; q < 5; q++) lampu.push(['sph', [0.2, 0.2, 0.2, 5], [x + k * (0.55 + q * 0.5), 5.76, z + 0.1], n0, '#ffffff']); }
+      if (muatan) { for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) p.push(['box', [1.24, 1.1, 1.24], [x - 1.98 + i * 1.32, 6.15 + j * 1.14, z + 1.3 + (i % 2) * 0.12], n0, (i + j) % 2 ? '#1d8a4a' : '#26a35a'], ['box', [1.3, 0.12, 1.3], [x - 1.98 + i * 1.32, 6.72 + j * 1.14, z + 1.3 + (i % 2) * 0.12], n0, '#f2efe2']); }
+      else { p.push(['cyl', [8.4, 5.5, 5.5, 18], [x, 5.5, z + 4.6], [PI / 2, 0, 0], terpal]); for (let q = 0; q < 4; q++) p.push(['tor', [5.55, 0.12], [x, 5.5, z + 0.8 + q * 2.4], [PI / 2, 0, 0], '#e8dcc0']); }
+    };
+    truk(-10.6, 17.4, '#22939c', '#c98a3a', 1); truk(-17.6, 18, '#c8352b', '#2f6f4a', 0); truk(10.6, 17.4, '#f0b41c', '#33588f', 0); truk(17.6, 18, '#3558a8', '#c98a3a', 1);
+    lukis('KEJAR SETORAN', 'ingat anak istri', ['#2f6fd0', '#bfe4ff'], '#3c5f8a', -10.6, 3.85, 17.36, 5, 2.95); lukis('SABAR, BOS', 'ini truk, bukan roket', ['#d0452f', '#ffd27a'], '#5a3a6a', -17.6, 3.85, 17.96, 5, 2.95); lukis('ANAK RANTAU', 'pulang malu, tak pulang rindu', ['#6a3fa0', '#ffb0a0'], '#2f4f6a', 10.6, 3.85, 17.36, 5, 2.95); lukis('ADA MUATAN', '3000 ompreng, awas tumpah', ['#1f8a7a', '#fff0a8'], '#2f6a4a', 17.6, 3.85, 17.96, 5, 2.95);
+    // sisi kiri: warung kopi; sisi kanan: pos parkir berpalang
+    for (const k of [-1, 1]) {
+      p.push(['box', [5, 3.4, 9], [k * 25, 1.7, 5], n0, k < 0 ? '#2f9a8a' : '#f2efe2'], ['box', [6.6, 0.3, 10], [k * 24.4, 4.7, 5], [0, 0, k * 0.12], k < 0 ? '#c8352b' : '#17315f'], ['box', [0.4, 1.3, 8.6], [k * 22.3, 2.6, 5], n0, k < 0 ? '#fff0b8' : '#a9d8f2'], ['box', [1.2, 0.16, 9], [k * 21.8, 1.5, 5], n0, '#9a6a3c']); for (const z of [0.6, 9.4]) p.push(['cyl', [4.4, 0.2], [k * 21.6, 2.2, z], n0, '#7a4a24']);
+      for (let q = 0; q < 9; q++) p.push(k < 0 ? ['cyl', [0.5, 0.3, 0.3, 8], [-21.8, 1.83, 1.4 + q * 0.9], n0, ['#c8352b', '#f2c230', '#1d8a4a'][q % 3]] : ['cyl', [0.9, 0.5, 0.06, 10], [20.2 + (q % 3) * 0.8, 0.45, -4 - ((q / 3) | 0) * 1.1], n0, '#ff6a1f']);
+      for (let q = 0; q < 4; q++) { const z = -9 + q * 1.5, x = k * 23; if (k < 0) p.push(['cyl', [0.16, 0.95, 0.95, SG], [x + 0.75, 0.48, z], [PI / 2, 0, 0], '#17181b'], ['cyl', [0.16, 0.95, 0.95, SG], [x - 0.75, 0.48, z], [PI / 2, 0, 0], '#17181b'], ['box', [1.3, 0.4, 0.34], [x, 0.88, z], n0, ['#c8352b', '#22939c', '#f0b41c', '#2c3e50'][q]], ['box', [0.9, 0.14, 0.32], [x - 0.2, 1.14, z], n0, '#17181b'], ['box', [0.08, 0.08, 0.9], [x + 0.55, 1.3, z], n0, '#17181b']); } // motor parkir
+      for (const [x, z] of [[k * 21.2, 15.6], [k * 7.2, 17.6], [k * 20.6, -8]]) { p.push(['cyl', [10.4, 0.3, 0.2, 8], [x, 5.2, z], n0, '#59646c'], ['box', [2.2, 0.16, 0.24], [x, 10.3, z], n0, '#59646c']); for (const q of [-1, 1]) lampu.push(['sph', [0.75, 0.36, 0.75, 6], [x + q * 1, 10.12, z], n0, '#ffffff']); }
+    }
+    // jalan layang di kejauhan
+    const Z = 38, Y = 9.4; p.push(['box', [130, 0.9, 8], [0, Y, Z], n0, '#8d8580'], ['box', [130, 0.8, 0.25], [0, Y + 0.8, Z - 4], n0, '#a59c94']); for (let x = -56; x <= 56; x += 14) p.push(['cyl', [Y, 2, 2, SG], [x, Y / 2, Z], n0, '#7d7671']);
+    for (let i = 0; i < 26; i++) { const x = -62 + i * 5 + R() * 2, h = 7 + R() * 13; p.push(['box', [3 + R() * 2.4, h, 3], [x, h / 2, 52 + R() * 6], n0, ['#8a6a7a', '#7a6078', '#9a7478'][i % 3]]); } // gedung kota
+    this.still('parkiran', p); this.still('bohlam', lampu, bulat('bohlam', [1, 0.9, 0.62]));
+    const palang = this.own(this.kit('palang', Array.from({ length: 9 }, (_, i) => ['box', [0.24, 0.24, 0.72], [0, 0, -0.36 - i * 0.72], n0, i % 2 ? '#f2efe2' : '#e2312d']))); palang.position.set(20.9, 1.5, 0); this.still('tiangpalang', [['box', [0.6, 1.7, 0.6], [20.9, 0.85, 0.1], n0, '#f2c230']]);
+    const roda = (z, r = 0.45) => [-0.75, 0.75].map((k) => ['cyl', [0.24, r * 2, r * 2, 8], [z, r, k], [PI / 2, 0, 0], '#17181b']), JENIS = [
+      [['box', [5.6, 2.1, 1.9], [-0.6, 1.75, 0], n0, '#1d8a4a'], ['box', [1.5, 1.8, 1.8], [3.1, 1.4, 0], n0, '#f0b41c'], ['box', [0.1, 0.7, 1.6], [3.86, 1.75, 0], n0, '#a9d8f2'], ...roda(-2.2), ...roda(2.8)],
+      [['box', [7.6, 2.4, 1.9], [0, 1.75, 0], n0, '#e8e6df'], ['box', [7.7, 0.4, 1.94], [0, 1.1, 0], n0, '#c8352b'], ['box', [6.6, 0.8, 1.96], [0.2, 2.2, 0], n0, '#35506a'], ...roda(-2.6), ...roda(2.6)],
+      [['box', [3.4, 0.7, 1.6], [0, 0.75, 0], n0, '#c8352b'], ['box', [1.9, 0.6, 1.45], [-0.2, 1.35, 0], n0, '#35506a'], ...roda(-1.1, 0.34), ...roda(1.1, 0.34)]];
+    const jalur = JENIS.map((bagian, j) => { const n = low ? 2 : 4; return { n, m: this.many('lalu' + j, bagian, Array.from({ length: n }, () => [0, Y + 0.5, Z])), M: new Float32Array(n * 16), v: [5, 6.5, 9][j] }; }), satu = Vector3.One(), W = 124; let w = 0;
+    this.anim.push((dt) => {
+      w += dt; for (const [j, a] of jalur.entries()) { for (let i = 0; i < a.n; i++) { const d = i % 2 ? -1 : 1, u = (((w * a.v * (1 + i * 0.07) + i * 37 + j * 13) % W) + W) % W - W / 2; Matrix.Compose(satu, Quaternion.RotationYawPitchRoll(d > 0 ? 0 : PI, 0, 0), new Vector3(u * d, Y + 0.45, Z - d * 1.7)).copyToArray(a.M, i * 16); } a.m.thinInstanceSetBuffer('matrix', a.M, 16, false); }
+      const k = Math.min(1, Math.max(0, Math.sin(w * 0.55) * 3 + 0.5)); palang.rotation.x = k * k * (3 - 2 * k) * 1.35;
+    });
+    this.sign('REST AREA', 7.4, 1.6, -13.6, 11.2, 24, 0, '#1d5fd0', '#ffffff', 0.6); this.sign('PARKIR TRUK', 7.4, 1.6, 13.6, 11.2, 24, 0, '#f0b41c', '#17181b', 0.5); this.sign('KOPI 3000', 6.4, 1.2, -21.4, 5.6, 5, -PI / 2, '#c8352b', '#ffe14a', 0.6); this.sign('POS PARKIR', 6.4, 1.2, 21.4, 5.6, 5, PI / 2, '#17315f', '#ffffff', 0.6);
+    this.still('tiangpapan', [-1, 1].flatMap((k) => [-2.8, 2.8].map((q) => ['cyl', [11.6, 0.3], [k * 13.6 + q, 5.8, 24.2], n0, '#59646c'])));
+  }
   rand(seed) { let r = seed; return () => ((r = (r * 16807) % 2147483647) / 2147483647); }
 
   crowd(T) {
@@ -219,6 +319,7 @@ export class Arena {
       caping: () => { const m = MeshBuilder.CreateCylinder('', { height: 0.14, diameterTop: 0.02, diameterBottom: 0.52, tessellation: 9 }, s); m.position.y = 1.0; return m; },
       topi: () => Mesh.MergeMeshes([MeshBuilder.CreateSphere('', { diameterX: 0.21, diameterY: 0.14, diameterZ: 0.23, segments: 4 }, s), MeshBuilder.CreateBox('', { width: 0.17, height: 0.015, depth: 0.13 }, s)].map((m, i) => { m.position.set(0, i ? 0.93 : 0.95, i ? 0.12 : 0); return m; }), true),
       kupluk: () => Mesh.MergeMeshes([MeshBuilder.CreateSphere('', { diameterX: 0.22, diameterY: 0.17, diameterZ: 0.24, segments: 4 }, s), MeshBuilder.CreateSphere('', { diameter: 0.07, segments: 3 }, s)].map((m, i) => { m.position.set(0, i ? 1.04 : 0.95, 0); return m; }), true),
+      koki: () => Mesh.MergeMeshes([MeshBuilder.CreateCylinder('', { height: 0.14, diameterTop: 0.21, diameterBottom: 0.2, tessellation: 8 }, s), MeshBuilder.CreateSphere('', { diameterX: 0.3, diameterY: 0.17, diameterZ: 0.3, segments: 4 }, s)].map((m, i) => { m.position.set(0, i ? 1.11 : 1.0, 0); return m; }), true),
       syal: () => { const m = MeshBuilder.CreateTorus('', { diameter: 0.26, thickness: 0.08, tessellation: 10 }, s); m.position.y = 0.72; return m; },
       kacamata: () => { const m = MeshBuilder.CreateBox('', { width: 0.2, height: 0.06, depth: 0.05 }, s); m.position.set(0, 0.89, 0.1); return m; },
       ban: () => { const m = MeshBuilder.CreateTorus('', { diameter: 0.5, thickness: 0.17, tessellation: 12 }, s); m.position.y = 0.34; return m; },

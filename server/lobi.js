@@ -18,7 +18,12 @@ export function keluar(c) {
   const r = c.room; if (!r) return; c.room = null; if (r.host !== c) { r.tamu.delete(c); r.host?.say({ t: 'pergi', id: c.id, k: 1 }); return; }
   rooms.delete(r.code); for (const t of r.tamu) t.room = null;
 }
-export function pesan(c, m, simpan) {
+// Medali: hanya dari aplikasi Android (c.app), Lawan Bot tanpa room, bukan Endless, dan menang. Tingkat bot dicatat server sejak pertandingan dimulai.
+async function catat(c, l, h, simpan, beri) {
+  simpan?.(h.m, h.rows); if (l.bot === null || !l.pid || h.m.endless) return; const aku = h.rows.filter((r) => !r.bot && !r.gk); if (aku.length !== 1 || aku[0].pid !== l.pid || !aku[0].won) return;
+  const r = await beri?.(l.pid, l.perangkat, l.bot); if (r && c.pid === l.pid) c.medali = r.medali; c.say({ t: 'medali', level: l.bot, baru: !!r?.baru, medali: r?.medali ?? null });
+}
+export function pesan(c, m, simpan, beri) {
   const r = c.room, tuan = r?.host === c; switch (m.t) {
     case 'buka': { // buat room baru, atau sambung lagi ke room yang masih berjalan setelah koneksi putus
       const k = typeof m.code === 'string' && /^[A-Z0-9]{4}$/.test(m.code) ? m.code : null, lama = k && rooms.get(k); if (lama && lama.host === c) return; keluar(c);
@@ -27,12 +32,12 @@ export function pesan(c, m, simpan) {
     }
     case 'join': {
       const q = rooms.get(String(m.code || '').toUpperCase()); if (!q) return c.say({ t: 'err', msg: 'Room tidak ditemukan. Cek lagi kodenya.' }); if (!q.host) return c.say({ t: 'err', msg: 'Tuan rumah sedang terputus dari server. Coba lagi sebentar.' }); if (q.host === c) return;
-      if (q.tamu.size >= 12) return c.say({ t: 'err', msg: 'Room sudah penuh.' }); keluar(c); q.tamu.add(c); q.anggota.set(c.name.toLowerCase(), c.pid); c.room = q; c.say({ t: 'masuk', code: q.code, host: q.host.id }); return q.host.say({ t: 'tamu', id: c.id, name: c.name });
+      if (q.tamu.size >= 12) return c.say({ t: 'err', msg: 'Room sudah penuh.' }); keluar(c); q.tamu.add(c); q.anggota.set(c.name.toLowerCase(), c.pid); c.room = q; c.say({ t: 'masuk', code: q.code, host: q.host.id }); return q.host.say({ t: 'tamu', id: c.id, name: c.name, medali: c.medali ?? [] });
     }
     case 'rtc': { if (!r || !m.d || typeof m.d !== 'object') return; const ke = tuan ? [...r.tamu].find((t) => t.id === m.to) : r.host; return ke?.say({ t: 'rtc', from: c.id, d: m.d }); }
     case 'tolak': case 'lepas': { const t = tuan && [...r.tamu].find((q) => q.id === m.to); if (!t) return; r.tamu.delete(t); t.room = null; if (m.t === 'tolak') t.say({ t: 'tolak', k: String(m.k).slice(0, 10) }); return; }
     case 'keluar': return keluar(c);
-    case 'main': laga.set(kunci(c), { t0: Date.now(), anggota: tuan ? new Map(r.anggota) : new Map([[c.name.toLowerCase(), c.pid]]) }); return;
-    case 'skor': { const l = laga.get(kunci(c)); if (!l) return; laga.delete(kunci(c)); const h = periksa(m.m, m.rows, l.anggota, Date.now() - l.t0); if (h) simpan(h.m, h.rows); }
+    case 'main': laga.set(kunci(c), { bot: c.app && !r && [0, 1, 2].includes(m.bot) ? m.bot : null, pid: c.pid, perangkat: c.perangkat, t0: Date.now(), anggota: tuan ? new Map(r.anggota) : new Map([[c.name.toLowerCase(), c.pid]]) }); return;
+    case 'skor': { const l = laga.get(kunci(c)); if (!l) return; laga.delete(kunci(c)); const h = periksa(m.m, m.rows, l.anggota, Date.now() - l.t0); if (h) return catat(c, l, h, simpan, beri); }
   }
 }

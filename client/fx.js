@@ -24,7 +24,7 @@ export class Fx {
       conf: mk('conf', sq, 260, { size: [0.05, 0.12], life: [2, 3.6], pow: [1, 5], c1: [1, 0.85, 0.2, 1], c2: [0.9, 0.2, 0.2, 1], c3: [0.2, 0.6, 1, 0], g: -2, up: [0.2, 2], spin: 8 }),
     };
     const w = this.p.wajan; w.direction1.set(-0.25, 1, -0.25); w.direction2.set(0.25, 1.8, 0.25); w.minEmitBox.set(-0.07, 0, -0.07); w.maxEmitBox.set(0.07, 0.02, 0.07);
-    this.balls = new Map(); this.pud = new Map(); this.rings = [];
+    this.balls = new Map(); this.pud = new Map(); this.rings = []; this.layang = []; this.pan = [];
     this.pm = new PBRMaterial('minyak', scene); this.pm.albedoColor = new Color3(0.5, 0.26, 0.02); this.pm.roughness = 0.08; this.pm.metallic = 0.1; this.pm.alpha = 0.72; this.pm.zOffset = -2;
     this.rm = new StandardMaterial('gel', scene); this.rm.disableLighting = true; this.rm.emissiveColor = new Color3(1, 0.85, 0.5); this.rm.alphaMode = 1;
   }
@@ -37,6 +37,7 @@ export class Fx {
     const sp = new Set(); for (const [id, x, zone, z, r, t] of pud) { sp.add(id); let m = this.pud.get(id); if (!m) { m = MeshBuilder.CreateDisc('minyak', { radius: r, tessellation: 26 }, this.s); m.rotation.x = Math.PI / 2; m.position.set(x, 0.012, z); m.material = this.pm; m.scaling.setAll(0.2); this.pud.set(id, m); } const k = Math.min(1, t * 0.8); m.scaling.x += (k * 1.1 - m.scaling.x) * 0.2; m.scaling.y += (k * 0.92 - m.scaling.y) * 0.2; } for (const [id, m] of this.pud) if (!sp.has(id)) { m.dispose(); this.pud.delete(id); }
   }
   update(dt) {
+    this.gerakBarang(dt);
     for (const b of this.balls.values()) {
       const p = b.m.position, k = 1 - Math.exp(-18 * dt), q = b.m.rotationQuaternion; p.x += (b.x - p.x) * k; p.y += (b.y - p.y) * k; p.z += (b.z - p.z) * k; b.a = (b.a || 0) + dt * 9;
       if (b.kind === 'bola') { q.set(Math.sin(b.a / 2), 0, 0, Math.cos(b.a / 2)); if (Math.random() < 0.6) this.emit('fire', p.x, p.y, p.z, 3); }
@@ -44,5 +45,18 @@ export class Fx {
     }
     this.rings = this.rings.filter((r) => { r.t += dt; const u = r.t / 0.45; r.m.scaling.set(0.2 + u * r.size, 1, 0.2 + u * r.size); r.mt.alpha = Math.max(0, 0.7 * (1 - u)); if (u >= 1) { r.mt.dispose(); r.m.dispose(); return false; } return true; });
   }
-  clear() { this.sync([], [], null); }
+  // barang melayang dari a ke b (fungsi letak), berputar seperti piring terbang
+  terbang(m, a, b, dur, puncak = 0.5) { this.layang.push({ m, a: a(), b, t: 0, dur, puncak }); }
+  // panci raksasa: jatuh dari atas, menutup kepala f selama dia sempoyongan, lalu terlempar
+  panci(m, f) { for (const q of this.pan) if (q.f === f) q.lepas = 1; this.pan.push({ m, f, t: 0, y: 2.6, v: 0 }); m.setEnabled(false); }
+  gerakBarang(dt) {
+    this.layang = this.layang.filter((q) => { q.t += dt; const u = Math.min(1, q.t / q.dur), b = q.b(); if (!b || u >= 1) { q.m.dispose(); return false; } q.m.position.set(q.a[0] + (b[0] - q.a[0]) * u, q.a[1] + (b[1] - q.a[1]) * u + Math.sin(u * Math.PI) * q.puncak, q.a[2] + (b[2] - q.a[2]) * u); q.m.rotationQuaternion.set(0, Math.sin(q.t * 9), 0, Math.cos(q.t * 9)); return true; });
+    this.pan = this.pan.filter((q) => {
+      q.t += dt; const { m, f } = q, k = f.kepala?.(); if (!k || !f.visible) { m.dispose(); return false; } m.setEnabled(true);
+      if (q.t > 0.5 && !['dizzy', 'hit'].includes(f.st) || q.t > 5) q.lepas ||= 1;
+      if (q.lepas) { if (q.lepas === 1) { q.lepas = 2; q.v = 3.4; q.p = [m.position.x, m.position.y, m.position.z]; q.a = 0; } q.v -= 9.8 * dt; q.a += dt; q.p[1] += q.v * dt; q.p[0] += dt * 1.3; m.position.set(...q.p); m.rotationQuaternion.set(0, 0, Math.sin(q.a * -4), Math.cos(q.a * -4)); if (q.p[1] < 0.2) { m.dispose(); return false; } return true; }
+      q.y = Math.max(0, 2.6 * (1 - (q.t / 0.3) ** 2)); m.position.set(k.p[0], k.p[1] + q.y, k.p[2]); if (q.y > 0) m.rotationQuaternion.set(0, 0, 0, 1); else m.rotationQuaternion.set(...k.q); return true;
+    });
+  }
+  clear() { this.sync([], [], null); for (const q of [...this.layang, ...this.pan]) q.m.dispose(); this.layang = []; this.pan = []; }
 }

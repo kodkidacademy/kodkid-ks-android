@@ -25,19 +25,21 @@ const SP = {
 // ujung: [panjang, sisa jarak ke tanah] supaya tidak amblas ke lapangan; dua: letak tangan kiri di gagang
 // tegak: selalu berdiri lurus (mangkok tidak tumpah, koper menggantung); mulut: digigit di bibir
 const PEGANG = { wajan: { arah: [0, 0.25, 1], atas: 0 }, wajanrata: { arah: [0, 0.1, 1], atas: 0, model: 'wajan' }, ulekan: { arah: [0.1, 0.5, 0.85], atas: 1, dua: 0.12, ujung: [0.66, 0.05] }, cangkul: { arah: [0.1, 0.5, 0.85], atas: 1, dua: 0.24, ujung: [0.95, 0.2] }, suntik: { arah: [0, 0.45, 0.9], atas: 1, ujung: [0.82, 0.02] }, kipas: { arah: [0.15, 1, 0.35] }, sendok: { arah: [-0.75, 0.1, 0.65], atas: 1 },
+  sendoksayur: { arah: [0.15, 0.8, 0.6], atas: 1, ujung: [0.62, 0.05] }, ompreng: { tegak: [-0.02, -0.03, 0.02], arah: [1, 0.25, -0.1] },
   mangkok: { tegak: [-0.05, -0.04, 0.03], arah: [1, 0.25, -0.1] }, mie: { tegak: [-0.05, -0.035, 0.03], arah: [1, 0.25, -0.1] }, koper: { tegak: [0, 0, 0], gantung: 1 }, peluit: { mulut: 1 } };
+const MAKAN = { L: 'ompreng', R: 'sendok' }, KENYANG = { R: [-0.12, -0.42, 0.3, 40, 0, 0, 0.1, 2], L: [-0.1, -0.36, 0.32, 40, 0, 0, 0.1, 2], sp: -11, bounce: 1 }; // lawan yang kena Ompreng Terbang: makan, lalu berjalan sambil memegangi perut
 const noise = (t, s) => Math.sin(t * 1.3 + s) * 0.5 + Math.sin(t * 2.17 + s * 2.3) * 0.3 + Math.sin(t * 3.71 + s * 1.7) * 0.2;
 
 export class Fighter {
   constructor(scene, id, geom, props) {
     this.id = id; this.c = CHAR[id]; this.body = new Body(scene, id, geom); this.props = props; this.rig = this.body.rig; this.mesh = this.body.mesh;
     this.v = Float32Array.from(RELAX); this.d = new Float32Array(N); this.tg = Float32Array.from(RELAX); this.x = 0; this.y = 0; this.z = 0; this.yaw = 0; this.row = null; this.st = 'free'; this.mv = ''; this.ct = 0; this.sq = -1; this.tp = -1;
-    this.time = Math.random() * 50; this.seed = Math.random() * 100; this.phase = 0; this.gk = 0; this.moving = 0; this.lvx = this.lvz = 0; this.pv = [0, 0, 0]; this.held = {}; this.jb = [0, 0, 0]; this.jv = [0, 0, 0]; this.jh = [0, 0]; this.jhv = [0, 0]; this.prevC = null; this.blink = 2; this.hurtK = 0; this.grab = { R: { p: [0, 0, 0], w: 0 }, L: { p: [0, 0, 0], w: 0 } }; this.impact = [0, 0];
+    this.time = Math.random() * 50; this.seed = Math.random() * 100; this.phase = 0; this.gk = 0; this.moving = 0; this.gerak = [0, 0, 0]; this.lvx = this.lvz = 0; this.pv = [0, 0, 0]; this.held = {}; this.jb = [0, 0, 0]; this.jv = [0, 0, 0]; this.jh = [0, 0]; this.jhv = [0, 0]; this.prevC = null; this.blink = 2; this.hurtK = 0; this.grab = { R: { p: [0, 0, 0], w: 0 }, L: { p: [0, 0, 0], w: 0 } }; this.impact = [0, 0];
     const h = 0.115; this.feet = [1, -1].map((s) => ({ s, x: s * h, z: 0, y: 0, yaw: 0, pitch: 0, sw: 0, t: 0, T: 0.3, sx: 0, sz: 0, sy: 0, syaw: 0 })); this.mode = 'loco'; this.placeFeet(); this.visible = true;
   }
   dispose() { for (const k in this.held) this.held[k].m.dispose(); this.body.dispose(); }
   setVisible(v) { if (this.visible === v) return; this.visible = v; this.mesh.setEnabled(v); for (const k in this.held) this.held[k].m.setEnabled(v); }
-  teleport(x, y, z, yaw) { this.x = x; this.y = y; this.z = z; this.yaw = yaw; this.lvx = this.lvz = 0; this.v.set(RELAX); this.d.fill(0); this.mode = 'loco'; this.placeFeet(); this.prevC = null; }
+  teleport(x, y, z, yaw) { this.x = x; this.y = y; this.z = z; this.yaw = yaw; this.lvx = this.lvz = 0; this.v.set(RELAX); this.d.fill(0); this.mode = 'loco'; this.placeFeet(); this.prevC = null; this.yawLalu = yaw; this.gerak.fill(0); }
   placeFeet() { const c = Math.cos(this.yaw), s = Math.sin(this.yaw); for (const f of this.feet) { const h = f.s * 0.12 * this.rig.s; f.x = this.x + c * h; f.z = this.z - s * h; f.y = 0; f.yaw = this.yaw; f.pitch = 0; f.sw = 0; } }
 
   // ---------- pindah kerangka acuan tanpa mengubah pose di dunia
@@ -45,18 +47,19 @@ export class Fighter {
     const v = this.v, d = this.d, s = this.rig.s, dy = this.yaw - yaw, c = Math.cos(dy), n = Math.sin(dy), C = Math.cos(-yaw), S = Math.sin(-yaw), ox = this.x - x, oz = this.z - z, lx = C * ox + S * oz, lz = -S * ox + C * oz;
     const mv = (ix, iz, sd) => { const a = v[ix] * sd, b = v[iz]; v[ix] = (c * a + n * b + lx / s) * sd; v[iz] = -n * a + c * b + lz / s; const p = d[ix] * sd, q = d[iz]; d[ix] = (c * p + n * q) * sd; d[iz] = -n * p + c * q; };
     mv(0, 2, 1); mv(28, 30, 1); mv(34, 36, -1); v[4] += dy * R2D; v[33] += dy * R2D; v[39] -= dy * R2D; v[1] += (this.y - y) / this.rig.hip; v[29] += (this.y - y) / s; v[35] += (this.y - y) / s;
-    this.x = x; this.y = y; this.z = z; this.yaw = yaw;
+    this.x = x; this.y = y; this.z = z; this.yaw = this.yawLalu = yaw;
   }
   feed(row, age) { // baris snapshot terbaru
     const prev = this.row; this.row = row; this.age = age;
     if (!prev) { this.teleport(row[0], row[1], row[2], row[3]); this.tp = row[11]; }
-    if (row[11] !== this.tp) { this.tp = row[11]; const far = Math.hypot(row[0] - this.x, row[2] - this.z) > 4; if (far) this.teleport(row[0], row[1], row[2], row[3]); else this.rebase(row[0], row[1], row[2], row[3]); }
+    if (row[11] !== this.tp) { this.tp = row[11]; const D = Math.hypot(row[0] - this.x, row[2] - this.z), far = D > 4 || (row[6] === 'free' && (D > 0.5 || Math.abs(angDiff(row[3], this.yaw)) > 0.6)); /* ditaruh ulang (kickoff): mulai dari pose berdiri */ if (far) this.teleport(row[0], row[1], row[2], row[3]); else this.rebase(row[0], row[1], row[2], row[3]); }
     if (row[10] !== this.sq) { this.sq = row[10]; this.start(row[6], row[8], row[7], row); }
     else if (Math.abs(row[7] + age - this.ct) > 0.12) this.ct = row[7] + age;
   }
   start(st, mv, t) {
     const old = this.st; this.st = st; this.mv = mv; this.ct = t; this.lastSt = old; 
     for (const i of [3, 4, 5]) { const g = i === 4 ? 0 : this.row && (st === 'down' || st === 'pinned') && i === 3 ? (this.row[16] === 'd' ? 90 : -90) : 0; while (this.v[i] - g > 185) this.v[i] -= 360; while (this.v[i] - g < -185) this.v[i] += 360; }
+    for (const i of [33, 39]) { while (this.v[i] > 185) this.v[i] -= 360; while (this.v[i] < -185) this.v[i] += 360; } // arah telapak juga: jangan memutar jauh
   }
   jolt(dx, dz, pow) { // hentakan fisik saat kena pukul
     const c = Math.cos(this.yaw), s = Math.sin(this.yaw), lx = c * dx - s * dz, lz = s * dx + c * dz, d = this.d, k = pow * 60; d[6] += lz * k * 3; d[8] -= lx * k * 3; d[9] -= lz * k * 6; d[11] += lx * k * 6; d[14] += lz * pow * 5; d[22] += lz * pow * 5; d[12] += pow * 4; d[20] += pow * 4; d[0] += lx * pow * 0.8; d[2] += lz * pow * 0.8; this.jv[2] -= lz * pow; this.jv[1] += pow * 0.6;
@@ -82,7 +85,7 @@ export class Fighter {
       case 'mva': clip = PAIR_A[mv]; g = clip?.g; sp = 'pair'; break;
       case 'mvv': clip = PAIR_V[mv]; sp = 'pair'; break;
       case 'shove': clip = MISC.shove; sp = 'snap'; break;
-      case 'miss': case 'pick': case 'throw': case 'kickout': case 'rebound': case 'freeze': case 'greed': case 'dive': case 'over': clip = MISC[st]; if (['dive', 'over'].includes(st)) sp = 'pair'; break;
+      case 'miss': case 'pick': case 'throw': case 'kickout': case 'rebound': case 'freeze': case 'greed': case 'makan': case 'dive': case 'over': clip = MISC[st]; if (['dive', 'over'].includes(st)) sp = 'pair'; break;
       case 'spc': clip = SPC[mv]; sp = 'snap'; break;
       // ---------- sepak bola
       case 'sepak': clip = KICK[mv]; sp = 'snap'; break;
@@ -103,7 +106,8 @@ export class Fighter {
       case 'show': clip = SHOW[this.id]; break;
       default: this.loco = true;
     }
-    if (clip) { const e = clip.k[clip.k.length - 1][0]; sample(clip, st === 'win' ? t % (e + 1.4) : t, tg); if (st === 'trik' && row[17] < 0 && (mv === 'elastis' || mv === 'kolong')) tg.set(mirror(tg)); }
+    if (clip) { const e = clip.k[clip.k.length - 1][0]; sample(clip, st === 'win' ? t % (e + 1.4) : t, tg); if (st === 'trik' && row[17] < 0 && (mv === 'elastis' || mv === 'kolong')) tg.set(mirror(tg));
+      if (clip.putar) { const w = smooth((Math.abs(tg[4]) - 25) / 45), a = tg[4] * w, c = Math.cos(a * D2R), n = Math.sin(a * D2R); for (const [q, x] of [[28, 1], [34, -1]]) { const X = tg[q] * x, Z = tg[q + 2]; tg[q] = (c * X + n * Z) * x; tg[q + 2] = -n * X + c * Z; tg[q + 5] += a * x; } } }
     if (NYATA && (this.id === 'polisi' || this.id === 'parkir') && tg[46] > 0) { tg[44] -= 0.05; tg[45] += 0.012; } // wajah model realistis lebih kecil: tangan di bawah peluit, tidak menutupinya
     // kaki berlari selama badan melaju di tengah klip
     { const v = Math.hypot(row[4], row[5]); if (lari && t > lari[0] && t < lari[1] && v > 1.2) { this.lp = (this.lp || 0) + dt * (5 + v * 1.9); const a = this.lp, k = Math.min(1, v / 4.5); tg[30] = Math.cos(a) * 0.5 * k; tg[29] = Math.max(0, Math.sin(a)) * 0.34 * k; tg[32] = 16 + 20 * Math.max(0, -Math.cos(a)); tg[36] = -Math.cos(a) * 0.5 * k; tg[35] = Math.max(0, -Math.sin(a)) * 0.34 * k; tg[38] = 16 + 20 * Math.max(0, Math.cos(a)); tg[1] -= 0.03 * k; } }
@@ -128,12 +132,16 @@ export class Fighter {
 
   // ---------- langkah kaki: telapak menempel di lantai, hanya pindah saat mengayun
   walk(dt, vx, vz, opt) {
-    const g = this.c.gait, s = this.rig.s, sp = Math.hypot(vx, vz), tg = this.tg, t = this.time, mk = this.moving += ((sp > 0.22 ? 1 : 0) - this.moving) * (1 - Math.exp(-9 * dt));
+    { const k = 1 - Math.exp(-11 * dt), g = this.gerak; g[0] += (vx - g[0]) * k; g[1] += (vz - g[1]) * k; const v = Math.hypot(vx, vz); g[2] += (v - g[2]) * (v > g[2] ? k * 1.4 : k); vx = g[0]; vz = g[1]; } // pola langkah memakai kecepatan yang dihaluskan: berbalik arah melewati laju nol, dan tanpa ini ayunan kaki melompat
+    const g = this.c.gait, s = this.rig.s, sp = this.gerak[2], tg = this.tg, t = this.time, mk = this.moving += ((sp > 0.22 ? 1 : 0) - this.moving) * (1 - Math.exp(-9 * dt));
+    const pivot = angDiff(this.yaw, this.yawLalu ?? this.yaw), ikut = smooth((Math.abs(pivot) / Math.max(dt, 0.004) - 2) / 3.5); this.yawLalu = this.yaw;
+    // berbalik cepat: kedua kaki ikut berputar bersama badan, bukan tertinggal di lantai lalu terpelintir
+    if (ikut > 0) { const a = pivot * ikut, C = Math.cos(a), S = Math.sin(a); for (const f of this.feet) { for (const [X, Z] of [['x', 'z'], ['sx', 'sz']]) { const ox = f[X] - this.x, oz = f[Z] - this.z; f[X] = this.x + C * ox + S * oz; f[Z] = this.z - S * ox + C * oz; } f.yaw += a; f.syaw += a; } }
     const run = smooth((sp - 2.2) / 1.7), fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), rx = fz, rz = -fx, fwd = sp > 0.1 ? (vx * fx + vz * fz) / sp : 1, K = this.gk;
     // pose dasar: santai <-> kuda-kuda <-> bawa barang
     const base = opt.item ? (ITEMS[opt.item]?.big ? CARRY_BIG : CARRY) : opt.fight ? GUARD : SIAP, hurt = opt.hurt; for (let i = 0; i < N; i++) tg[i] = lerp(RELAX[i], base[i], i >= 12 && i < 28 && opt.item ? 1 : K);
     if (hurt > 0.01 && !opt.item) { const h = MISC.hurt.k[0][1]; for (const i of [1, 3, 6, 9, 40, 41]) tg[i] = lerp(tg[i], h[i], hurt * 0.8); for (let i = 12; i < 20; i++) tg[i] = lerp(tg[i], h[i], hurt * (1 - run) * 0.8); }
-    const stride = lerp(0.62 + 0.42 * sp, 2.75, run) * s, freq = sp > 0.22 ? sp / stride : 0.9, duty = lerp(0.6, 0.35, run); if (sp > 0.22) this.phase = (this.phase + freq * dt) % 1;
+    const samping = sp > 0.1 ? Math.abs(vx * rx + vz * rz) / sp : 0, stride = lerp(0.62 + 0.42 * sp, 2.75, run) * (1 - 0.5 * samping) * s, freq = sp > 0.22 ? sp / stride : 0.9, duty = lerp(0.6, 0.35, run); if (sp > 0.22) this.phase = (this.phase + freq * dt) % 1;
     const a = this.phase * Math.PI * 2, c = Math.cos(a), n = Math.sin(a), c2 = Math.cos(a * 2 + 0.5), mr = mk * (1 + run * 0.6) * fwd, w = g.sway;
     // pinggul, badan, lengan mengikuti fase langkah
     tg[0] += (n * 0.022 * w * (1 - run * 0.5)) * mk; tg[1] += mk * (-0.012 - 0.03 * run - c2 * (0.011 + 0.02 * run) * g.bounce); tg[3] += (g.lean * 0.35 + run * 11 * fwd + (1 - run) * 2 * fwd) * mk; tg[4] += -c * 7 * mr; tg[5] += -n * 2.4 * w * mk;
@@ -150,29 +158,38 @@ export class Fighter {
     if (opt.ov) { const o = opt.ov; if (o.R) for (let i = 0; i < o.R.length; i++) tg[12 + i] = o.R[i]; if (o.L) for (let i = 0; i < o.L.length; i++) tg[20 + i] = o.L[i]; if (o.aR) for (let i = 0; i < 4; i++) { tg[47 + i] = o.aR[i]; tg[55 + i] = o.aL[i]; } if (o.sp) tg[6] += o.sp; if (o.wave) tg[12] += Math.sin(t * 7) * 0.16; if (o.rendah) { tg[1] -= 0.07; tg[12 + 2] += Math.sin(t * 5) * 0.03; } if (o.slump) { tg[9] += 16; tg[6] += Math.sin(t * 2) * 3; } if (o.bounce) tg[1] += Math.abs(n) * 0.03; if (o.twitch) { tg[8] += noise(t * 5, 1) * 14; tg[11] += noise(t * 6, 4) * 20; tg[40] = 0.4; } if (o.march) { tg[6] -= 8; tg[9] -= 2; tg[13] = -0.85 + Math.abs(c) * 0.12; tg[21] = tg[13]; tg[18] = tg[26] = 0.9; } }
     // telapak kaki
     const wide = (0.085 + g.wide) * s * (1 - run * 0.4), home = (f) => { const q = f.s > 0 ? 28 : 34; return idle > 0.5 ? [tg[q] * f.s * s, tg[q + 2] * s] : [wide * f.s * (1 + 0.35 * K), 0]; };
-    const other = [this.feet[1], this.feet[0]]; let hipY = 9;
+    const sisa = this.sisa(), cs = Math.cos(sisa), sn = Math.sin(sisa), other = [this.feet[1], this.feet[0]]; let hipY = 9;
     this.feet.forEach((f, i) => {
       const [hx, hz] = home(f), wx = this.x + rx * hx + fx * hz, wz = this.z + rz * hx + fz * hz, fy = this.yaw + f.s * (run > 0.5 ? 3 : 10 + 10 * K * (f.s > 0)) * D2R, p = (this.phase + i * 0.5) % 1;
       if (sp > 0.22) {
         const T = 1 / freq;
-        if (p < duty) { if (f.sw) { f.sw = 0; f.y = 0; } const u = p / duty; f.y += ((u > 0.72 ? (u - 0.72) * 0.22 * (1 + run) * Math.max(0.3, fwd) : 0) - f.y) * 0.6; f.pitch = u < 0.14 ? lerp(-16 * (1 - run) * fwd, 0, u / 0.14) : u > 0.66 ? ((u - 0.66) / 0.34) * 38 * Math.max(0.2, fwd) : f.pitch * 0.6;
+        if (p < duty) { f.sw = 0; const u = p / duty; f.y += ((u > 0.72 ? (u - 0.72) * 0.22 * (1 + run) * Math.max(0.3, fwd) : 0) - f.y) * 0.6; f.pitch = u < 0.14 ? lerp(-16 * (1 - run) * fwd, 0, u / 0.14) : u > 0.66 ? ((u - 0.66) / 0.34) * 38 * Math.max(0.2, fwd) : f.pitch * 0.6;
           if (Math.hypot(f.x - wx, f.z - wz) > 0.75 * s) { f.x += (wx - f.x) * 0.2; f.z += (wz - f.z) * 0.2; } }
-        else { if (!f.sw) { f.sw = 1; f.sx = f.x; f.sz = f.z; f.sy = f.y; f.syaw = f.yaw; f.sp = f.pitch; } const u = (p - duty) / (1 - duty), q = smooth(u), rem = (1 - u) * (1 - duty) * T + duty * T * 0.5, lx = wx + vx * rem, lz = wz + vz * rem; f.x = lerp(f.sx, lx, q); f.z = lerp(f.sz, lz, q); f.y = lerp(f.sy, 0, u) + Math.sin(Math.PI * Math.min(1, u * 1.05)) * (0.06 + 0.2 * run + (opt.march ? 0.28 : 0)) * s; f.yaw = f.syaw + angDiff(fy, f.syaw) * q; f.pitch = lerp(f.sp, (-18 * (1 - run) + 8 * run) * fwd, u) + Math.sin(Math.PI * u) * run * 25; }
+        else { const pu = (p - duty) / (1 - duty); if (f.sw !== 1) { f.sw = 1; f.u0 = Math.min(0.9, pu); f.sx = f.x; f.sz = f.z; f.sy = f.y; f.syaw = f.yaw; f.sp = f.pitch; } const u = clamp((pu - f.u0) / (1 - f.u0), 0, 1), q = smooth(u), rem = (1 - u) * (1 - duty) * T + duty * T * 0.5, lx = wx + vx * rem, lz = wz + vz * rem; f.x = lerp(f.sx, lx, q); f.z = lerp(f.sz, lz, q); f.y = lerp(f.sy, 0, u) + Math.sin(Math.PI * Math.min(1, u * 1.05)) * (0.06 + 0.2 * run + (opt.march ? 0.28 : 0)) * s; f.yaw = f.syaw + angDiff(fy, f.syaw) * q; f.pitch = lerp(f.sp, (-18 * (1 - run) + 8 * run) * fwd, u) + Math.sin(Math.PI * u) * run * 25; }
       } else {
         const er = Math.hypot(f.x - wx, f.z - wz), ey = Math.abs(angDiff(fy, f.yaw)), o = other[i];
         if (!f.sw && (er > 0.11 || ey > 0.5 || f.y > 0.02) && (!o.sw || o.t > 0.6)) { f.sw = 2; f.t = 0; f.T = 0.2 + Math.min(0.12, er * 0.25); f.sx = f.x; f.sz = f.z; f.sy = f.y; f.syaw = f.yaw; f.sp = f.pitch; }
         if (f.sw) { f.t = f.sw === 2 ? f.t + dt / f.T : Math.min(1, f.t + dt * 5); const u = Math.min(1, f.t), q = smooth(u); if (f.sw === 1) { f.sw = 2; f.t = 0; f.T = 0.2; f.sx = f.x; f.sz = f.z; f.sy = f.y; f.syaw = f.yaw; f.sp = f.pitch; } else { f.x = lerp(f.sx, wx, q); f.z = lerp(f.sz, wz, q); f.y = lerp(f.sy, 0, u) + Math.sin(Math.PI * u) * 0.05; f.yaw = f.syaw + angDiff(fy, f.syaw) * q; f.pitch = lerp(f.sp, 0, u); if (u >= 1) { f.sw = 0; f.y = 0; } } }
         else { f.y *= 0.7; f.pitch *= 0.7; }
       }
+      { // jaga telapak di sisinya sendiri dan dalam jangkauan kaki: tidak menyilang, tidak tertarik lurus
+        const ox = f.x - this.x, oz = f.z - this.z; let a = (rx * ox + rz * oz) * f.s, b = fx * ox + fz * oz; const dalam = lerp(0.055, 0.025, run) * s, jauh = 0.62 * this.rig.leg, luar = 0.42 * s;
+        if (a < dalam) a = dalam; else if (a > luar) a = luar; const r = Math.hypot(a, b); if (r > jauh) { a *= jauh / r; b *= jauh / r; } a *= f.s; f.x = this.x + rx * a + fx * b; f.z = this.z + rz * a + fz * b;
+        const e = angDiff(f.yaw, this.yaw), m = 0.75; if (Math.abs(e) > m) f.yaw = this.yaw + Math.sign(e) * m;
+      }
       // ke kerangka badan & batasi tinggi pinggul agar kaki tetap sampai lantai
-      const ox = f.x - this.x, oz = f.z - this.z, lx = (rx * ox + rz * oz) / s, lz = (fx * ox + fz * oz) / s, q = f.s > 0 ? 28 : 34, hd = Math.hypot(lx * s - f.s * this.rig.off[J.thighR][0] - this.v[0] * s, lz * s - this.v[2] * s), leg = this.rig.leg * 0.995;
-      this.v[q] = lx * f.s; this.v[q + 1] = f.y / s; this.v[q + 2] = lz; this.v[q + 3] = lerp(this.v[q + 3], tg[q + 3], 0.2); this.v[q + 4] = f.pitch; this.v[q + 5] = angDiff(f.yaw, this.yaw) * R2D * f.s; for (let k = 0; k < 6; k++) { this.d[q + k] = 0; tg[q + k] = this.v[q + k]; }
+      const ox = f.x - this.x, oz = f.z - this.z, q = f.s > 0 ? 28 : 34; let lx = (rx * ox + rz * oz) / s, lz = (fx * ox + fz * oz) / s, ly = f.y / s; if (sisa) { const a = lx; lx = cs * a + sn * lz; lz = -sn * a + cs * lz; }
+      { const dx = lx - this.v[q] * f.s, dy = ly - this.v[q + 1], dz = lz - this.v[q + 2], l = Math.hypot(dx, dy, dz), m = 12 * dt + 0.01; if (l > m) { const k = 1 - m / l; lx -= dx * k; ly -= dy * k; lz -= dz * k; } } // telapak tidak pernah berpindah seketika
+      const hd = Math.hypot(lx * s - f.s * this.rig.off[J.thighR][0] - this.v[0] * s, lz * s - this.v[2] * s), leg = this.rig.leg * 0.995;
+      this.v[q] = lx * f.s; this.v[q + 1] = ly; this.v[q + 2] = lz; this.v[q + 3] = lerp(this.v[q + 3], tg[q + 3], 0.2); this.v[q + 4] = f.pitch; this.v[q + 5] = (angDiff(f.yaw, this.yaw) + sisa) * R2D * f.s; for (let k = 0; k < 6; k++) { this.d[q + k] = 0; tg[q + k] = this.v[q + k]; }
       if (!f.sw || run < 0.3) hipY = Math.min(hipY, (Math.sqrt(Math.max(0.1, leg * leg - hd * hd)) + this.rig.ankle + f.y + this.rig.hipDrop) / this.rig.hip);
     });
     if (tg[1] > hipY) tg[1] = Math.max(hipY, 0.78); tg[42] = 0;
   }
+  sisa() { const a = this.v[4] * D2R, m = 0.6; return Math.abs(a) > m ? a - Math.sign(a) * m : 0; } // panggul masih berputar dari trik sebelumnya: kaki ikut selisihnya
   syncFeet() { // ambil alih posisi kaki dari klip sebelumnya
-    const s = this.rig.s, fx = Math.sin(this.yaw), fz = Math.cos(this.yaw); for (const f of this.feet) { const q = f.s > 0 ? 28 : 34, lx = this.v[q] * f.s * s, lz = this.v[q + 2] * s; f.x = this.x + fz * lx + fx * lz; f.z = this.z - fx * lx + fz * lz; f.y = Math.max(0, this.v[q + 1] * s); f.yaw = this.yaw + this.v[q + 5] * D2R * f.s; f.pitch = this.v[q + 4]; f.sw = 0; f.t = 0; }
+    const s = this.rig.s, fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), e = this.sisa(), c = Math.cos(e), n = Math.sin(e); for (const f of this.feet) { const q = f.s > 0 ? 28 : 34, X = this.v[q] * f.s * s, Z = this.v[q + 2] * s, lx = c * X - n * Z, lz = n * X + c * Z; f.x = this.x + fz * lx + fx * lz; f.z = this.z - fx * lx + fz * lz; f.y = Math.max(0, this.v[q + 1] * s); f.yaw = this.yaw + this.v[q + 5] * D2R * f.s - e; f.pitch = this.v[q + 4]; f.sw = 0; f.t = 0; }
+    const [a, b] = this.feet, hi = a.y > b.y ? a : b; if (hi.y > 0.05) this.phase = hi === a ? 0.62 : 0.12; this.yawLalu = this.yaw; // kaki yang masih terangkat meneruskan ayunannya
   }
 
   // ---------- per frame
@@ -182,11 +199,11 @@ export class Fighter {
     this.x += (tx - this.x) * k; this.z += (tz - this.z) * k; this.y += (row[1] - this.y) * (1 - Math.exp(-(this.st === 'free' ? 14 : 34) * dt)); this.yaw += angDiff(row[3], this.yaw) * k;
     const vx = row[4], vz = row[5], fx = Math.sin(this.yaw), fz = Math.cos(this.yaw); const near = W.near?.(this), fight = !!W.fight?.(), bola = !fight && W.siap?.(this), K = near || bola || this.st === 'block' ? 1 : 0; this.gk += (K - this.gk) * (1 - Math.exp(-5 * dt)); this.hurtK += ((fight && row[12] < this.c.hp * 0.25 ? 1 : 0) - this.hurtK) * 0.05;
     const sp = this.choose(dt, W);
-    if (this.loco) { if (this.mode !== 'loco') { this.syncFeet(); this.mode = 'loco'; } const look = near ? angDiff(Math.atan2(near.x - this.x, near.z - this.z), this.yaw) * R2D : 0; this.walk(dt, vx, vz, { fight, item: row[15] ? W.itemType?.(row[15]) : null, hurt: this.hurtK, look, whip: this.st === 'whip', ov: this.kiper && !fight ? KIPER : row[18] & 64 && this.st !== 'keluar' ? { R: [0.75, -0.2, 0.2, 10, 0, 0, 0, 4], L: [0.75, -0.2, 0.2, 10, 0, 0, 0, 4], sp: 8, rendah: 1 } : null, ...this.ext }); }
+    if (this.loco) { if (this.mode !== 'loco') { this.syncFeet(); this.mode = 'loco'; } const look = near ? angDiff(Math.atan2(near.x - this.x, near.z - this.z), this.yaw) * R2D : 0; this.walk(dt, vx, vz, { fight, item: row[15] ? W.itemType?.(row[15]) : null, hurt: this.hurtK, look, whip: this.st === 'whip', ov: this.kiper && !fight ? KIPER : row[18] & 256 ? KENYANG : row[18] & 64 && this.st !== 'keluar' ? { R: [0.75, -0.2, 0.2, 10, 0, 0, 0, 4], L: [0.75, -0.2, 0.2, 10, 0, 0, 0, 4], sp: 8, rendah: 1 } : null, ...this.ext }); }
     else this.mode = 'clip';
     this.finish(dt, sp, vx, vz);
     this.lvx = (this.x - px) / dt; this.lvz = (this.z - pz) / dt;
-    const it = row[15] ? W.item?.(row[15]) : null; this.hold(it, dt); this.equip(this.st === 'spc' ? SPC_PROP[this.mv] : this.st === 'spesial' && this.ct < SPESIAL[this.mv].dur - 0.15 ? SPESIAL[this.mv].prop : this.st === 'seleb' && this.mv === 'utama' ? SHOW[this.id].prop : ['taunt', 'win', 'show'].includes(this.st) && !it ? SHOW[this.id].prop : this.extProp);
+    const it = row[15] ? W.item?.(row[15]) : null; this.hold(it, dt); this.equip(this.st === 'makan' ? (this.ct > 0.26 ? MAKAN : null) : this.st === 'spc' ? SPC_PROP[this.mv] : this.st === 'spesial' && this.ct < SPESIAL[this.mv].dur - 0.15 ? SPESIAL[this.mv].prop : this.st === 'seleb' && this.mv === 'utama' ? SHOW[this.id].prop : ['taunt', 'win', 'show'].includes(this.st) && !it ? SHOW[this.id].prop : this.extProp);
   }
   finish(dt, sp, vx, vz) {
     const { v, d, tg } = this, P = SP[sp], fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
@@ -204,7 +221,8 @@ export class Fighter {
     const b = this.body, w = b.world(J.chest), p = this.prevC || (this.prevC = { p: w.slice(), v: [0, 0, 0] }); const v = [0, 1, 2].map((i) => (w[i] - p.p[i]) / Math.max(dt, 0.004)), a = [0, 1, 2].map((i) => clamp((v[i] - p.v[i]) / Math.max(dt, 0.004), -60, 60)); p.p = w.slice(); p.v = v; const lw = qrot(qinv(qmul(b.q, b.sol.wq[J.chest])), a), fat = Math.max(0.1, this.c.body.fat), hv = qrot(qinv(qmul(b.q, b.sol.wq[J.head])), v);
     const h = dt / 2; for (let s = 0; s < 2; s++) { for (let i = 0; i < 3; i++) { this.jv[i] += (-lw[i] * 0.3 * fat - 260 * this.jb[i] - 11 * this.jv[i]) * h; this.jb[i] = clamp(this.jb[i] + this.jv[i] * h, -0.04, 0.04) * (fat > 0.15 ? 1 : 0); }
       const tx = clamp(hv[2] * 9, -38, 46) + clamp(-hv[1] * 6, -10, 30), tz = clamp(-hv[0] * 9, -35, 35); this.jhv[0] += ((tx - this.jh[0]) * 70 - 8 * this.jhv[0]) * h; this.jhv[1] += ((tz - this.jh[1]) * 70 - 8 * this.jhv[1]) * h; this.jh[0] += this.jhv[0] * h; this.jh[1] += this.jhv[1] * h; }
-    b.belly = this.jb; b.hair = qmul(qx(clamp(this.jh[0], -20, 70) * D2R), qz(clamp(this.jh[1], -45, 45) * D2R)); b.cloth = qx(clamp(this.jh[0], -25, 25) * D2R * 0.6);
+    this.isi = (this.isi || 0) + ((this.st === 'makan' ? 0.6 : this.row[18] & 256 ? 1 : 0) - (this.isi || 0)) * Math.min(1, dt * 3); // kekenyangan: perut membuncit
+    b.belly = this.isi > 0.01 ? [this.jb[0], this.jb[1], this.jb[2] + this.isi * (0.055 + 0.008 * Math.sin(this.time * 5))] : this.jb; b.hair = qmul(qx(clamp(this.jh[0], -20, 70) * D2R), qz(clamp(this.jh[1], -45, 45) * D2R)); b.cloth = qx(clamp(this.jh[0], -25, 25) * D2R * 0.6);
   }
 
   // ---------- barang di tangan
@@ -225,6 +243,8 @@ export class Fighter {
     let z = qrot(b.q, sol.arah[k]); if (c.ujung) { const lo = clamp((this.y + c.ujung[1] - f.p[1]) / c.ujung[0], -1, 0.6); if (z[1] < lo) { const r = Math.hypot(z[0], z[2]) || 1, g = Math.sqrt(1 - lo * lo) / r; z = [z[0] * g, lo, z[2] * g]; } } const up = c.atas === undefined ? qrot(f.q, [0, 1, 0]) : [0, 1, 0]; let y = sub(up, mul(z, dot(up, z))); if (dot(y, y) < 0.02) y = sub(qrot(Q, [0, 0, -1]), mul(z, dot(qrot(Q, [0, 0, -1]), z))); y = norm(y);
     if (c.atas === undefined) y = norm(sub(qrot(f.q, [0, -1, 0]), mul(z, dot(qrot(f.q, [0, -1, 0]), z)))); f.q = c.atas === 0 ? qbasis(mul(y, x), cross(z, mul(y, x)), z) : qbasis(cross(y, z), y, z);
   }
+  // puncak kepala dan arahnya, untuk panci yang menutup kepala
+  kepala() { const b = this.body, q = qmul(b.q, b.sol.wq[J.head]); return { p: add(b.world(J.head), qrot(q, [0, 0.2, 0.012])), q }; }
   // titik di dalam wajan yang sedang dipegang, untuk letak api; null = tidak memegang wajan
   wajan() { const h = this.held.R; if (!h || PEGANG[h.n]?.atas !== 0) return null; const p = h.m.position, q = h.m.rotationQuaternion; return add([p.x, p.y, p.z], qrot([q.x, q.y, q.z, q.w], [0.05, 0, 0.46])); }
   equip(want) {

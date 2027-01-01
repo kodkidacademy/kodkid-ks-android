@@ -23,6 +23,12 @@ const TABLES = [
     PRIMARY KEY (match_id, slot), KEY (player_id),
     FOREIGN KEY (match_id) REFERENCES matches(id) ON DELETE CASCADE, FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE SET NULL
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  // medali Lawan Bot di aplikasi Android, milik nama + perangkat (sama dengan sql/medali.sql)
+  `CREATE TABLE IF NOT EXISTS medals (
+    player_id INT UNSIGNED NOT NULL, device CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'SHA-256 dari kode acak perangkat',
+    level TINYINT UNSIGNED NOT NULL COMMENT '0 = perunggu (bot Santai), 1 = perak (Normal), 2 = emas (Ganas)', won_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (player_id, device, level), CONSTRAINT fk_medals_player FOREIGN KEY (player_id) REFERENCES players (id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
 ];
 
 export async function connect() {
@@ -45,6 +51,13 @@ async function run(fn, fallback) {
 export const login = (name) => run(async (db) => {
   await db.execute('INSERT INTO players (nickname) VALUES (?) ON DUPLICATE KEY UPDATE last_seen = CURRENT_TIMESTAMP', [name]);
   const [[r]] = await db.execute('SELECT id, wins, losses, goals FROM players WHERE nickname = ?', [name]); return r;
+}, null);
+
+// medali: daftar tingkat bot yang sudah dikalahkan, misalnya [0, 2]
+export const medali = (pid, device) => run(async (db) => { const [r] = await db.execute('SELECT level FROM medals WHERE player_id = ? AND device = ? ORDER BY level', [pid, device]); return r.map((q) => q.level); }, []);
+export const beriMedali = (pid, device, level) => run(async (db) => { // null = gagal disimpan
+  const [r] = await db.execute('INSERT IGNORE INTO medals (player_id, device, level) VALUES (?,?,?)', [pid, device, level]), [l] = await db.execute('SELECT level FROM medals WHERE player_id = ? AND device = ? ORDER BY level', [pid, device]);
+  return { baru: r.affectedRows > 0, medali: l.map((q) => q.level) };
 }, null);
 
 export const leaderboard = () => run(async (db) => {

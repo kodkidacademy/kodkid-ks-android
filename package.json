@@ -8,7 +8,7 @@
     "start": "node server/index.js",
     "build": "node tools/build.js",
     "app": "node tools/app.js",
-    "test": "node tools/bahasatest.js && node tools/roomtest.js && node tools/simtest.js",
+    "test": "node tools/bahasatest.js && node tools/roomtest.js && node tools/simtest.js && node tools/kakitest.js 2",
     "cpanel": "node tools/cpanel.js"
   },
   "dependencies": {

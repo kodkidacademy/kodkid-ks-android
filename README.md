@@ -12,14 +12,15 @@ Game sepak bola jalanan 3D multiplayer, 4 lawan 4. Babylon.js di browser dan apl
 - **Pelanggaran**: sleding yang mengenai kaki sebelum bola (biasanya dari belakang) berbuah kartu kuning dan tendangan bebas. Dua kuning, atau menjatuhkan lawan yang tinggal berhadapan dengan kiper, berarti kartu merah: keluar 60 detik jam main. Tidak berlaku saat RUSUH; yang sedang dihukum pun ikut turun.
 - **RUSUH!**: sewaktu-waktu pertandingan pecah jadi tawuran 30 detik memakai jurus gulat KW. Jam berhenti dan skor tidak berubah. Tim dengan serangan terbanyak mendapat tambahan Bar Gaya.
 - **Akhir laga**: 3, 5, atau 10 menit. Kalau seri, lanjut gol emas. **Endless** berjalan tanpa batas waktu sampai tuan rumah mengakhirinya.
+- **Medali** (khusus aplikasi Android): menang di Lawan Bot memberi perunggu (Santai), perak (Normal), atau emas (Ganas). Tidak berlaku untuk Endless dan room. Diberikan server dan disimpan di tabel `medals` per nama + perangkat, jadi internet harus menyala saat pertandingan dimulai dan selesai. Pemain lain di room, termasuk yang di browser, ikut melihatnya. Tabelnya dibuat otomatis; skrip manualnya `sql/medali.sql`.
 - **Arena**: Gedung, Gunung, Pantai, atau Acak. Yang berubah hanya latar dan penonton.
 
 ## Kontrol
 
 | Tombol | Membawa bola | Tanpa bola | Saat RUSUH |
 | --- | --- | --- | --- |
-| W A S D / panah | Gerak | Gerak | Gerak |
-| Shift | Lari | Lari | Lari |
+| W A S D / panah | Lari | Lari | Lari |
+| Shift (tahan) | Jalan pelan | Jalan pelan | Jalan pelan |
 | J | Tembak | Tahan: pepet lalu rebut; sundul atau salto saat dapat umpan lambung | Pukul |
 | K | Oper | Minta bola | Banting |
 | L | Umpan lambung | Jaga (tahan) | Tangkis (tahan) |
@@ -71,14 +72,14 @@ Butuh Android Studio (sudah termasuk Java dan SDK).
 
 - Model karakter: `public/assets/chars-r/` (realistis). Model kocak disimpan di `model-kocak/` dan tidak ikut dikirim; cara memakainya lagi tertulis di `client/body.js`.
 - Ukuran lapangan, durasi RUSUH, dan kekuatan tendangan: `shared/moves.js`.
-- Gaya dan gaya spesial (durasi, jangkauan, efek, lintasan bola): `shared/gaya.js`. Gerak badannya: `client/clipsbola.js`.
+- Gaya dan gaya spesial (durasi, jangkauan, efek, lintasan bola): `shared/gaya.js`. Gerak badannya: `client/clipsbola.js`. Setelah mengubah gerakan, jalankan `node tools/kakitest.js` untuk memeriksa kaki yang terpelintir, menyilang, atau melompat.
 - Kecepatan, tendangan, dan tahan tiap karakter: `shared/characters.js`.
 - Kepintaran bot: `shared/bot.js`. Kiper: `shared/match.js`, kemampuannya per tingkat di `KIPER_LV` (`shared/moves.js`).
 - Latar arena: `client/arena.js` (`RAMAI` = bagian bangku yang terisi). Rompi tim: `client/rompi.js`.
 - Teks dan bahasa: teks asli berbahasa Indonesia dibungkus `tr('...')`, terjemahannya di `client/bahasa.js`, isi Cara main di `client/bantuan.js`. `npm test` memberi tahu kalau ada teks yang belum diterjemahkan.
 - Ikon dan gambar pembuka: gambar asli di `android/gambar/` (`icon2.jpeg` dan `splash2.jpeg`), versi kecilnya di `public/ikon/`, `public/splash.webp`, dan `android/app/src/main/res/mipmap-*`.
 - Aturan kartu (`KAKI`, `HUKUMAN`, `RAWAN`): `shared/moves.js`.
-- Suara perkenalan tim dan gol: rekaman asli di `suara-asli/`, versi kecil yang dipakai game di `public/assets/suara/`.
+- Suara perkenalan tim (`start`), gol (`goal`), dan pengumuman pemenang (`winner`): rekaman asli di `suara-asli/`, yang dipakai game di `public/assets/suara/`.
 - Suara penonton hanya terbuka lewat `audio.sorak(detik)`: kick off pertama, gol, RUSUH, pelanggaran.
 - Setelah mengubah `client/` atau `shared/`: `npm run build`, lalu jalankan ulang server.
 - Uji otomatis room, skor, dan pertandingan bot: `npm test`.

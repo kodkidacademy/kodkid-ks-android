@@ -3,9 +3,10 @@ import { STRIKES, PAIRS, SPECIALS, ITEMS, DUR, RADIUS, LOCK_D, HL, HW } from './
 import { clamp, angDiff, D2R } from './m3.js';
 
 const LYING = new Set(['down', 'pinned']), SAFE = new Set(['mva', 'mvv', 'win', 'lose', 'getup']), AIR = new Set(['spc']);
+const KENYANG = 4.5; // detik lari melambat setelah menghabiskan ompreng
 const LX = HL - 0.35, LZ = HW - 0.35; // batas pusat badan
 
-const SOLID = new Set(['free', 'block', 'strike', 'hit', 'dizzy', 'taunt', 'miss', 'pick', 'throw', 'greed', 'freeze', 'spc', 'whip', 'shove', 'mundur', 'sepak', 'udara', 'rebut', 'kecoh', 'gktepis', 'gkpegang', 'gklempar']);
+const SOLID = new Set(['free', 'block', 'strike', 'hit', 'dizzy', 'taunt', 'miss', 'pick', 'throw', 'greed', 'makan', 'freeze', 'spc', 'whip', 'shove', 'mundur', 'sepak', 'udara', 'rebut', 'kecoh', 'gktepis', 'gkpegang', 'gklempar']);
 
 export class Fight {
   // ---------- aturan dasar: batas lapangan, kawan/lawan. Tidak ada yang tersingkir; yang habis darahnya pingsan sebentar.
@@ -168,6 +169,7 @@ export class Fight {
   st_hit(f, dt) { const w = this.slide(f, dt, 6); if (f.t >= f.dur) { if (f.mv === 'freeze') f.inv = 0; this.set(f, 'free'); } return w; }
   st_miss(f, dt) { this.slide(f, dt, 6); if (f.t >= f.dur) this.set(f, 'free'); }
   st_greed(f, dt) { this.slide(f, dt, 8); if (f.t >= f.dur) this.set(f, 'free'); }
+  st_makan(f, dt) { this.slide(f, dt, 8); if (f.t >= f.dur) { f.kny = KENYANG; this.emit('kenyang', f.i); this.set(f, 'free'); } } // menghabiskan ompreng, setelah itu perutnya berat
   st_freeze(f, dt) { f.vx = f.vz = 0; if (f.t >= f.dur) this.set(f, 'free'); }
   st_mundur(f, dt) { // dipandu tukang parkir: jalan mundur sampai menabrak tali atau pagar
     f.x += f.vx * dt; f.z += f.vz * dt; f.md += Math.hypot(f.vx, f.vz) * dt; const w = this.bounds(f);
@@ -276,8 +278,8 @@ export class Fight {
       case 'nasgor': if (t > 0.3 && t < 1.35) { if (this.once(f, 'f')) this.emit('fire', f.i); const o = aim(3); if (o && this.dist(f, o) > 0.8) go(1.7); this.area(f, 1.75, 181, (q) => { if (f.done['o' + q.i]) return; f.done['o' + q.i] = 1; if (this.strike(f, q, 17, LYING.has(q.st) ? 'down' : 'launch', 'side', 1)) q.fx.burn = 4; }); } break;
       case 'ketoprak': if (t < 0.35) { const o = aim(10); f.lp = o ? clamp(this.dist(f, o) - 0.75, 0, 3.2) : 1.8; } else if (t < 0.95) { go(f.lp / 0.6); f.y = Math.sin(Math.PI * clamp((t - 0.35) / 0.6, 0, 1)) * 1.15; } else { f.y = 0; if (this.once(f, 'q')) { const x = f.x + Math.sin(f.yaw) * 0.7, z = f.z + Math.cos(f.yaw) * 0.7, R = 2.1; this.emit('quake', x, f.y, z, 0); for (const o of this.f) { const d = Math.hypot(o.x - x, o.z - z); if (this.foe(f, o) && d < R) this.strike(f, o, 24 - d * 5, LYING.has(o.st) ? 'down' : 'launch', 'head', 1); } } } break;
       case 'gorengan': if (t < 0.45) aim(9); if (t > 0.5 && this.once(f, 'o')) { const x = f.x + Math.sin(f.yaw) * 1.5, z = f.z + Math.cos(f.yaw) * 1.5; this.puddles.push({ id: this.nid++, x: clamp(x, -LX, LX), z: clamp(z, -LZ, LZ), r: 1.15, t: 10, by: f.i }); this.emit('oil', f.i); this.area(f, 2.9, 52, (o) => { if (this.strike(f, o, 12, LYING.has(o.st) ? 'down' : 'heavy', 'head')) o.fx.burn = 4.5; }); } break;
-      case 'sultan':
-      case 'gojek': { const car = f.mv === 'sultan'; if (t < 0.5) aim(9); else if (t < 2.15) { if (this.once(f, 'v')) this.emit('motor', f.i, car ? 1 : 0); const [ix, iz, il] = this.input(f); if (il > 0.3 && !f.bot) f.yaw += clamp(angDiff(Math.atan2(ix, iz), f.yaw), -3.2 * dt, 3.2 * dt); else aim(2.4); const w = go(car ? 7.8 : 6.8); if (w) { f.yaw = Math.atan2(-f.x, -f.z) + (this.rnd() - 0.5) * 0.6; for (const k in f.done) if (k[0] === 'o') delete f.done[k]; } ram(car ? 1.4 : 1.15, car ? 19 : 17, car ? 1.2 : 1.1, true); } else this.slide(f, dt, 5); break; }
+      case 'sultan': case 'lori':
+      case 'gojek': { const car = f.mv !== 'gojek', lori = f.mv === 'lori'; if (t < 0.5) aim(9); else if (t < 2.15) { if (this.once(f, 'v')) this.emit('motor', f.i, lori ? 2 : car ? 1 : 0); const [ix, iz, il] = this.input(f); if (il > 0.3 && !f.bot) f.yaw += clamp(angDiff(Math.atan2(ix, iz), f.yaw), -3.2 * dt, 3.2 * dt); else aim(2.4); const w = go(lori ? 7.2 : car ? 7.8 : 6.8); if (w) { f.yaw = Math.atan2(-f.x, -f.z) + (this.rnd() - 0.5) * 0.6; for (const k in f.done) if (k[0] === 'o') delete f.done[k]; } ram(lori ? 1.5 : car ? 1.4 : 1.15, lori ? 20 : car ? 19 : 17, car ? 1.2 : 1.1, true); } else this.slide(f, dt, 5); break; }
       case 'preman': // sergap, tampar bertubi-tubi, tamparan terakhir merampas isi bar jurus lawan
         if (t < 0.45) { const o = aim(10); if (o && this.dist(f, o) > 0.95) go(6.2); }
         else if (t < 1.35) { aim(5); const k = Math.floor((t - 0.5) / 0.17); if (t > 0.5 && this.once(f, 's' + k)) this.area(f, 1.45, 70, (o) => { this.strike(f, o, 2.6, LYING.has(o.st) ? 'down' : 'light', k % 2 ? 'side' : 'head'); this.emit('slap', o.x, o.y + 1.45, o.z); if (o.st === 'hit') { o.dur = 0.5; o.vx *= 0.2; o.vz *= 0.2; } o.stun = 0; }); }
@@ -300,6 +302,14 @@ export class Fight {
           for (const o of this.f) { if (!this.foe(f, o) || f.done['o' + o.i]) continue; const dx = o.x - f.wx, dz = o.z - f.wz, al = dx * sx + dz * cz; if (al < d - 0.7 || al > d + 0.35 || Math.abs(dx * cz - dz * sx) > 0.95) continue; f.done['o' + o.i] = 1; this.strike(f, o, 16, LYING.has(o.st) ? 'down' : 'launch', 'gut', 1.1); }
         }
         break;
+      case 'koki': { // panci raksasa jatuh menutup kepala lawan terdekat, lalu digetok sendok sayur
+        const o = this.f[f.done.o - 1]; if (t < 0.5) aim(9);
+        if (t > 0.42 && this.once(f, 'p')) { const q = this.nearest(f, (x) => !SAFE.has(x.st) && !LYING.has(x.st) && this.facing(f, x, 110), 6); f.done.o = q ? q.i + 1 : 0; this.emit('panci', f.i, q ? q.i : -1); }
+        if (o && t > 0.85 && this.once(f, 'j')) { if (this.foe(f, o) && !SAFE.has(o.st)) { if (o.p >= 0) this.release(o); if (o.item) this.drop(o); this.hurt(f, o, 13); this.emit('pancijatuh', o.i, f.i); if (!LYING.has(o.st) && o.st !== 'fall') { o.fx.conf = Math.max(o.fx.conf, 3.6); this.set(o, 'dizzy', '', 2.6); } for (const q of this.f) if (q !== o && this.foe(f, q) && this.dist(o, q) < 1.3) this.strike(f, q, 7, LYING.has(q.st) ? 'down' : 'heavy', 'side'); } else f.done.o = 0; }
+        if (o && t > 0.9 && t < 1.35) { f.yaw += clamp(angDiff(Math.atan2(o.x - f.x, o.z - f.z), f.yaw), -10 * dt, 10 * dt); if (this.dist(f, o) > 1.0) go(6.6); }
+        if (o && t > 1.4 && this.once(f, 'g') && this.foe(f, o) && this.dist(f, o) < 1.7) { this.hurt(f, o, 12); this.emit('getok', o.i, f.i); if (o.st === 'dizzy') { o.t = 0; o.dur = 1.9; } }
+        break;
+      }
       case 'pegawai': { if (t < 0.45) { const o = aim(10); if (o && this.dist(f, o) > 0.95) go(6); } else if (t < 1.8) { aim(5); const k = Math.floor((t - 0.45) / 0.13); if (this.once(f, 'p' + k)) this.area(f, 1.4, 70, (o) => { this.strike(f, o, 2.1, LYING.has(o.st) ? 'down' : 'light', k % 2 ? 'head' : 'gut'); if (o.st === 'hit') { o.dur = 0.5; o.vx *= 0.3; o.vz *= 0.3; } o.stun = 0; }); } else if (t > 1.95 && this.once(f, 'u')) this.area(f, 1.6, 75, (o) => this.strike(f, o, 11, LYING.has(o.st) ? 'down' : 'launch', 'chin', 1.15)); break; }
     }
     if (f.t >= f.dur) { f.y = 0; this.set(f, 'free'); }

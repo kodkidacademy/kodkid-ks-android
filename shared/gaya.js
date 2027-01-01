@@ -16,7 +16,7 @@ export const TRIK = {
 };
 
 // Gaya spesial. at = saat efek mengenai lawan, r = jangkauan, eff = reaksi lawan, v = [[mulai, selesai, laju]], prop = alat peraga
-// eff: beku | bingung | suap | banting | licin | mundur | palak
+// eff: beku | bingung | suap | banting | licin | mundur | palak | kenyang
 export const SPESIAL = {
   polisi: { name: 'Tilang Bola', desc: 'Bola dipantulkan di perut, peluit berbunyi, lawan mematung kena tilang.', dur: 2.0, at: 0.75, r: 4.2, eff: 'beku', v: [[1.0, 1.9, 3.8]], prop: { R: 'peluit' } },
   tentara: { name: 'Komando Kinclong', desc: 'Bola menempel di kepala botak sambil maju jalan menabrak lawan.', dur: 2.0, at: 0.55, until: 1.85, r: 1.3, eff: 'banting', v: [[0.5, 1.85, 4.6]], lari: [0.5, 1.85] },
@@ -33,6 +33,8 @@ export const SPESIAL = {
   kost: { name: 'Cucian Terbang', desc: 'Bola hilang di balik cucian seminggu. Baunya bikin lawan pusing.', dur: 1.8, at: 0.5, r: 3.4, eff: 'bingung', v: [[0.7, 1.7, 3.8]], sembunyi: [0.5, 1.15] },
   petani: { name: 'Bajak Sawah', desc: 'Cangkul menghantam tanah, bola meloncat di atas gelombang lumpur.', dur: 2.0, at: 0.85, until: 1.6, r: 1.7, eff: 'banting', v: [[1.0, 1.85, 4.8]], prop: { R: 'cangkul' }, gempa: 1 },
   sultan: { name: 'Mobil Papa', desc: 'Bola ditaruh di kap mobil sport, lalu ngebut lewat tengah.', dur: 2.1, at: 0.4, until: 1.8, r: 1.6, eff: 'banting', v: [[0.4, 1.8, 7.0]], prop: { root: 'mobil' }, kendaraan: 1 },
+  koki: { name: 'Ompreng Terbang', desc: 'Ompreng penuh lauk melayang ke lawan. Mereka makan sampai kenyang, lalu larinya jadi lambat.', dur: 1.9, at: 0.6, r: 4.4, eff: 'kenyang', v: [[0.95, 1.8, 3.8]], prop: { L: 'ompreng' } },
+  lori: { name: 'Lori Ngebut', desc: 'Bola didorong bumper lori yang ngebut. Lawan yang menghalangi terpental.', dur: 2.1, at: 0.4, until: 1.8, r: 1.65, eff: 'banting', v: [[0.4, 1.8, 6.7]], prop: { root: 'truk' }, kendaraan: 1 },
 };
 
 export const speedAt = (v, t) => { for (const [a, b, s] of v) if (t >= a && t < b) return s * Math.min(1, (t - a) / 0.12 + 0.2, (b - t) / 0.12 + 0.2); return 0; };
@@ -62,6 +64,8 @@ const JALUR = {
   kost: () => [0, BR, D],
   petani: (u, t) => [0, BR + 1.5 * bump(t, 0.85, 1.5), D + 0.5 * bump(t, 0.6, 1.6)],
   sultan: (u, t) => { const k = seg(t, 0.15, 0.4) * (1 - seg(t, 1.8, 2.05)); return [0, lerp(BR, 0.86, k), lerp(D, 0.95, k)]; },
+  lori: (u, t) => { const k = seg(t, 0.15, 0.4) * (1 - seg(t, 1.8, 2.05)); return [0, BR, lerp(D, 1.2, k)]; }, // menggelinding di depan bumper
+  koki: (u, t) => [0.05, BR + 0.42 * Math.abs(Math.sin(t * 5.2)) * bump(t, 0.05, 1.21), D], // ditimang pelan selagi kedua tangan membagikan ompreng
 };
 export function ballPath(kind, t, dur, h = 1.75, sd = 1) { const f = JALUR[kind], u = clamp(t / dur, 0, 1); return f ? f(u, t, h, sd) : [0, BR, D]; }
 // bola saat digiring biasa: tersentuh kaki bergantian sambil berlari

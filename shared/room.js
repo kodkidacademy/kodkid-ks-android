@@ -1,15 +1,17 @@
 // Room: 6 slot (0-2 merah, 3-5 biru) + menjalankan simulasi pertandingan. Kiper selalu bot; karakternya dipilih pemain atau diundi.
-// Berjalan di perangkat tuan rumah, bukan di server. Klien c: { name, char, send(objek) }.
+// Berjalan di perangkat tuan rumah, bukan di server. Klien c: { name, char, medali, send(objek) }.
 import { Match } from './match.js';
 import { botThink } from './bot.js';
-import { CHARS, CHAR } from './characters.js';
+import { CHAR } from './characters.js';
 import { TICK, ARENAS } from './moves.js';
+import { BIASA, VENUE, LEVEL } from './petualangan.js';
 
 export const SLOTS = 6, PENUH = `Room sudah penuh (${SLOTS} pemain).`, MAIN = 'Pertandingan sedang berlangsung. Tunggu selesai, lalu coba lagi.';
 const BOTS = ['Ucok', 'Tejo', 'Bejo', 'Paijo', 'Asep', 'Udin', 'Joko', 'Kirun', 'Mamat', 'Slamet'], ULANG = 4; // ULANG: jumlah paket lama yang eventnya ikut dikirim lagi
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 export const bebas = (id) => typeof id === 'string' && Object.hasOwn(CHAR, id);
 
+const medali = (c) => (Array.isArray(c?.medali) ? [0, 1, 2].filter((l) => c.medali.includes(l)) : []); // berasal dari server pusat, bukan dari pemainnya
 const kiperSah = (id) => id === 'acak' || bebas(id);
 
 export class Room {
@@ -19,7 +21,7 @@ export class Room {
   }
   humans() { return this.slots.filter((s) => s && s.c).map((s) => s.c); }
   send(o) { for (const c of this.humans()) c.send(o); }
-  freeChar() { const used = new Set([...this.slots.filter(Boolean).map((s) => s.char), ...this.cfg.kiper]); return pick(CHARS.filter((c) => !used.has(c.id))).id; }
+  freeChar() { const used = new Set([...this.slots.filter(Boolean).map((s) => s.char), ...this.cfg.kiper]); return pick(BIASA.filter((c) => !used.has(c.id))).id; }
   add(c, char) {
     if (this.sim) return MAIN;
     const n = [0, 1].map((t) => this.slots.filter((s, i) => s?.c && (i < 3 ? 0 : 1) === t).length), urut = [0, 1, 2, 3, 4, 5].sort((a, b) => (n[0] <= n[1] ? a - b : (b >= 3) - (a >= 3) || a - b)); // masuk ke tim yang manusianya lebih sedikit
@@ -34,7 +36,7 @@ export class Room {
   }
   destroy() { this.sim = null; this.slots.fill(null); }
   sync() {
-    const base = { t: 'room', code: this.code, cfg: this.cfg, play: !!this.sim, slots: this.slots.map((s) => s && { name: s.name, char: s.char, bot: !!s.bot, host: s.c === this.host && !!s.c }) };
+    const base = { t: 'room', code: this.code, cfg: this.cfg, play: !!this.sim, slots: this.slots.map((s) => s && { name: s.name, char: s.char, bot: !!s.bot, host: s.c === this.host && !!s.c, medali: medali(s.c) }) };
     for (const c of this.humans()) c.send({ ...base, you: this.slots.findIndex((s) => s?.c === c), host: c === this.host });
   }
   setChar(c, id) { const s = !this.sim && this.slots.find((q) => q?.c === c); if (s && bebas(id)) { s.char = id; this.sync(); } }
@@ -45,15 +47,19 @@ export class Room {
     if (typeof p.rompi === 'boolean') c.rompi = p.rompi; if (['id', 'en'].includes(p.lang)) c.lang = p.lang; if (Array.isArray(p.kiper)) for (const t of [0, 1]) if (kiperSah(p.kiper[t])) c.kiper[t] = p.kiper[t]; this.sync();
   }
   setKiper(c, tim, id) { const i = this.slots.findIndex((s) => s?.c === c); if (this.sim || i < 0 || ![0, 1].includes(tim) || !kiperSah(id) || (c !== this.host && (i < 3 ? 0 : 1) !== tim)) return; this.cfg.kiper[tim] = id; this.sync(); } // tamu hanya boleh memilih kiper timnya sendiri
+  petualangan(lv) { // Adventure: lawan, venue, dan aturannya ditentukan level; pemain memimpin tim merah bersama dua bot
+    const L = LEVEL[lv - 1]; if (this.sim || this.code || !L) return false; const lawan = [L.bos, ...L.kawal]; Object.assign(this.cfg, { endless: false, time: L.time, level: L.bot, arena: L.arena, target: L.target ?? 0, semangat: L.semangat ?? 0, ributan: L.ributan ?? 0, teman: L.teman ?? L.bot, lv, kiper: ['acak', L.kiper] });
+    lawan.forEach((id, i) => { this.slots[3 + i] = { bot: true, name: CHAR[id].name, char: id }; }); return true;
+  }
   move(c, to) { const i = this.slots.findIndex((s) => s?.c === c); if (this.sim || !(to >= 0 && to < SLOTS) || i < 0 || this.slots[to]?.c) return; [this.slots[i], this.slots[to]] = [this.slots[to], this.slots[i]]; this.sync(); }
 
   start() {
     if (this.sim) return; for (let i = 0; i < SLOTS; i++) if (!this.slots[i]) this.setBot(i, true); // selalu 3 lawan 3 + kiper
-    const kiper = [...this.cfg.kiper]; for (const t of [0, 1]) if (kiper[t] === 'acak') { const pakai = new Set([...this.slots.map((s) => s.char), ...kiper]); kiper[t] = pick(CHARS.filter((c) => !pakai.has(c.id))).id; }
-    this.sim = new Match({ ...this.cfg, players: this.slots.map((s) => ({ char: s.char, name: s.name, bot: !!s.bot, level: this.cfg.level })), keepers: kiper }); this.slots.forEach((s, i) => { s.fi = i; }); this.skip.clear();
-    const cfg = { ...this.cfg, arena: this.cfg.arena === 'acak' ? pick(ARENAS)[0] : this.cfg.arena }; // acak diundi sekali, sama untuk semua pemain
+    const kiper = [...this.cfg.kiper]; for (const t of [0, 1]) if (kiper[t] === 'acak') { const pakai = new Set([...this.slots.map((s) => s.char), ...kiper]); kiper[t] = pick(BIASA.filter((c) => !pakai.has(c.id))).id; }
+    this.sim = new Match({ ...this.cfg, players: this.slots.map((s, i) => ({ char: s.char, name: s.name, bot: !!s.bot, level: i < 3 ? this.cfg.teman ?? this.cfg.level : this.cfg.level })), keepers: kiper }); this.slots.forEach((s, i) => { s.fi = i; }); this.skip.clear();
+    const cfg = { ...this.cfg, arena: this.cfg.arena === 'acak' ? pick(VENUE)[0] : this.cfg.arena }; // acak diundi sekali, sama untuk semua pemain
     this.last = performance.now(); this.acc = 0; this.no = 0; this.lama = []; this.onMain?.();
-    for (const s of this.slots) s.c?.send({ t: 'go', cfg, me: s.fi, players: this.sim.roster() }); this.sync();
+    const players = this.sim.roster().map((p, i) => ({ ...p, medali: medali(this.slots[i]?.c) })); for (const s of this.slots) s.c?.send({ t: 'go', cfg, me: s.fi, players }); this.sync();
   }
   // Dipanggil sesering mungkin oleh pewaktu; langkah simulasi tetap 1/TICK detik.
   // Snapshot boleh hilang di jalan, jadi event 4 paket terakhir ikut dikirim ulang; penerima menyaringnya lewat nomor n.

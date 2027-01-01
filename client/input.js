@@ -16,9 +16,10 @@ export class Input {
   hit(k) { if (!this.on) return; this.press.push(k); this.onPress?.(k); }
   enable(v) { this.on = v; this.k.clear(); this.press.length = 0; this.tb = this.ta = false; this.resetJoy(); }
   read() {
-    const K = this.k, h = (...c) => c.some((q) => K.has(q)); let x = (h('KeyD', 'ArrowRight') ? 1 : 0) - (h('KeyA', 'ArrowLeft') ? 1 : 0), z = (h('KeyW', 'ArrowUp') ? 1 : 0) - (h('KeyS', 'ArrowDown') ? 1 : 0), r = h('ShiftLeft', 'ShiftRight'), b = h('KeyL') || this.tb, a = h('KeyJ') || this.ta; // a = tombol tembak/rebut sedang ditahan
-    if (this.joy.on) { x = this.joy.x; z = this.joy.z; r = r || this.joy.run; }
-    for (const g of navigator.getGamepads?.() ?? []) { if (!g || !g.connected) continue; const ax = g.axes[0] ?? 0, az = -(g.axes[1] ?? 0); if (Math.hypot(ax, az) > 0.22) { x = ax; z = az; r = r || (g.buttons[7]?.pressed ?? false) || Math.hypot(ax, az) > 0.97; } if (g.buttons[1]?.pressed) b = true; if (g.buttons[2]?.pressed) a = true; for (const i in PAD) { const d = g.buttons[i]?.pressed, p = `${g.index}:${i}`; if (d && !this.pad[p]) this.hit(PAD[i]); this.pad[p] = d; } }
-    const l = Math.hypot(x, z); if (l > 1) { x /= l; z /= l; } const o = { x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, r: r ? 1 : 0, b: b ? 1 : 0, h: a ? 1 : 0, p: this.press.splice(0) }; return o;
+    const K = this.k, h = (...c) => c.some((q) => K.has(q)); let x = (h('KeyD', 'ArrowRight') ? 1 : 0) - (h('KeyA', 'ArrowLeft') ? 1 : 0), z = (h('KeyW', 'ArrowUp') ? 1 : 0) - (h('KeyS', 'ArrowDown') ? 1 : 0), r = !h('ShiftLeft', 'ShiftRight'), // keyboard selalu lari; Shift ditahan = jalan pelan
+       b = h('KeyL') || this.tb, a = h('KeyJ') || this.ta; // a = tombol tembak/rebut sedang ditahan
+    if (this.joy.on) { x = this.joy.x; z = this.joy.z; r = this.joy.run; }
+    for (const g of navigator.getGamepads?.() ?? []) { if (!g || !g.connected) continue; const ax = g.axes[0] ?? 0, az = -(g.axes[1] ?? 0); if (Math.hypot(ax, az) > 0.22) { x = ax; z = az; r = (g.buttons[7]?.pressed ?? false) || Math.hypot(ax, az) > 0.97; } if (g.buttons[1]?.pressed) b = true; if (g.buttons[2]?.pressed) a = true; for (const i in PAD) { const d = g.buttons[i]?.pressed, p = `${g.index}:${i}`; if (d && !this.pad[p]) this.hit(PAD[i]); this.pad[p] = d; } }
+    const l = Math.hypot(x, z); if (l > 1) { x /= l; z /= l; } const o = { x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, r: r && l ? 1 : 0, b: b ? 1 : 0, h: a ? 1 : 0, p: this.press.splice(0) }; return o;
   }
 }

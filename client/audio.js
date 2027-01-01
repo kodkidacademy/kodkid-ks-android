@@ -1,10 +1,10 @@
 import { APP } from './app.js';
 import { LANG } from './bahasa.js';
-// Hampir semua suara disintesis, kecuali rekaman perkenalan tim dan gol (public/assets/suara): penonton riuh, tendangan, pagar, peluit, pukulan, sirene RUSUH, musik, komentator.
+// Hampir semua suara disintesis, kecuali rekaman perkenalan tim, gol, dan tim pemenang (public/assets/suara): penonton riuh, tendangan, pagar, peluit, pukulan, sirene RUSUH, musik, komentator.
 const R = Math.random, V = [[730, 1090, 2440], [570, 840, 2410], [530, 1840, 2480], [300, 870, 2240], [660, 1720, 2410]]; // formant a, o, e, u, ae
 
 export class Audio {
-  constructor() { this.ready = false; this.vol = +(localStorage.ksVol ?? 0.8); this.voice = localStorage.ksVoice !== '0'; this.hype = 0.25; this.buka = 0; this.last = {}; this.berkas = Object.fromEntries(['start', 'goal'].map((k) => [k, fetch(`assets/suara/${k}.mp3`).then((r) => r.arrayBuffer()).catch(() => null)])); }
+  constructor() { this.ready = false; this.vol = +(localStorage.ksVol ?? 0.8); this.voice = localStorage.ksVoice !== '0'; this.hype = 0.25; this.buka = 0; this.last = {}; this.berkas = Object.fromEntries(['start', 'goal', 'winner'].map((k) => [k, fetch(`assets/suara/${k}.mp3`).then((r) => r.arrayBuffer()).catch(() => null)])); }
   init() {
     if (this.ready) { this.ctx.resume(); return; } const C = window.AudioContext || window.webkitAudioContext; if (!C) return; const c = (this.ctx = new C()); this.ready = true;
     const out = (this.out = c.createGain()); out.gain.value = this.vol; const cp = c.createDynamicsCompressor(); cp.threshold.value = -16; cp.ratio.value = 5; out.connect(cp).connect(c.destination);
@@ -17,8 +17,11 @@ export class Audio {
   putar(k, g) { const b = this.ready && this.rekam[k]; if (!b) return null; const s = this.ctx.createBufferSource(), v = this.ctx.createGain(); s.buffer = b; v.gain.value = g; s.connect(v).connect(this.out); s.start(); return v; }
   // berhenti lewat stopMusic(); kalau rekaman belum siap, ditunggu selama perkenalan masih berjalan
   async perkenalan(id) { this.stopMusic(); if (!this.ready) return; const n = this.giliran; await this.siap.start; if (n !== this.giliran) return; this.mus = this.putar('start', 0.8); if (!this.mus) this.music(id); }
-  gol() { this.sorak(5); this.heningGol(); this.rekGol = this.putar('goal', 0.95); if (!this.rekGol) { this.react('cheer', 1); this.react('ooh', 0.5); } }
-  heningGol() { this.rekGol?.gain.setTargetAtTime(0, this.ctx.currentTime, 0.15); this.rekGol = null; }
+  // rekaman gol selalu diputar sampai habis (7,7 detik), melewati kick off; penonton ikut riuh selama itu
+  gol() { this.sorak(7.5); this.heningGol(); this.rekGol = this.putar('goal', 0.95); if (this.rekGol) this.golHabis = this.ctx.currentTime + this.rekam.goal.duration; else { this.react('cheer', 1); this.react('ooh', 0.5); } }
+  sisaGol() { return this.ready && this.golHabis ? Math.min(3, Math.max(0, this.golHabis - this.ctx.currentTime)) * 1000 : 0; } // milidetik sampai rekaman gol habis
+  juara() { this.rekJuara = this.putar('winner', 0.8); } // pengumuman tim pemenang
+  heningGol() { this.rekGol?.gain.setTargetAtTime(0, this.ctx.currentTime, 0.15); this.rekGol = null; this.golHabis = 0; }
   setVol(v) { this.vol = v; localStorage.ksVol = v; if (this.ready) this.out.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
   // ---------- penonton: puluhan suara vokal bertumpuk + desis kerumunan + tepuk tangan, dirender sekali lalu diulang
   async render(sec, fn) { const c = new OfflineAudioContext(2, sec * 22050, 22050); await fn(c); return c.startRendering(); }
@@ -36,7 +39,7 @@ export class Audio {
   // penonton hanya terdengar pada kick off pertama, gol, RUSUH, dan pelanggaran: sorak() membuka suara beberapa detik, di luar itu hening
   sorak(detik) { if (this.ready) this.buka = Math.max(this.buka, this.ctx.currentTime + detik); }
   crowd(level) { if (!this.ready) return; this.hype += (level - this.hype) * 0.08; const t = this.ctx.currentTime; this.crowdBus.gain.setTargetAtTime(t > this.buka ? 0 : this.hush ? 0.12 : 0.3 + this.hype * 0.55, t, 0.25); }
-  diam() { this.buka = 0; this.heningGol(); }
+  diam() { this.buka = 0; this.heningGol(); this.rekJuara?.gain.setTargetAtTime(0, this.ctx.currentTime, 0.15); this.rekJuara = null; }
   react(k, g = 1) { if (!this.bank || this.ctx.currentTime > this.buka || this.gap('r' + k, 0.7)) return; const s = this.ctx.createBufferSource(), a = this.ctx.createGain(); s.buffer = this.bank[k]; s.playbackRate.value = 0.94 + R() * 0.12; a.gain.value = g * 0.75; s.connect(a).connect(this.out); s.start(); }
   gap(k, s) { const t = this.ctx.currentTime; if (t - (this.last[k] ?? -9) < s) return true; this.last[k] = t; return false; }
 
@@ -65,6 +68,9 @@ export class Audio {
   laugh() { if (!this.ready) return; for (let i = 0; i < 6; i++) this.shout(this.ctx, this.ctx.currentTime + i * 0.16, 0.14, 250 - i * 12 + R() * 20, 0, 0.4, 1.25, this.out); }
   grunt(f = 130) { if (!this.ready || this.gap('g', 0.12)) return; this.shout(this.ctx, this.ctx.currentTime, 0.22 + R() * 0.12, f * (0.9 + R() * 0.25), R() < 0.5 ? 1 : 4, 0.42, 0.8, this.out); }
   slurp() { for (let i = 0; i < 3; i++) this.nz({ f: 1300, f2: 380, q: 2.2, g: 0.28, d: 0.16, a: 0.03, at: i * 0.2 }); }
+  telolet(at = 0) { [784, 784, 1047, 784, 659, 784, 1175, 1047, 784, 1047].forEach((f, i) => { const t = at + i * 0.115 + (i > 4 ? 0.09 : 0), d = i === 4 || i === 9 ? 0.34 : 0.13; for (const [m, g, k] of [[0.5, 0.1, 'square'], [1, 0.11, 'sawtooth'], [1.006, 0.08, 'sawtooth'], [1.5, 0.05, 'square']]) this.tone({ f: f * m, type: k, g, d, a: 0.012, at: t, rev: true }); }); } // klakson udara bernada
+  truk(d = 1.7) { this.motor(d, 1); this.nz({ f: 90, f2: 150, type: 'lowpass', g: 0.8, d, a: 0.15 }); this.nz({ f: 2600, f2: 700, q: 0.6, g: 0.4, d: 0.5, a: 0.02, at: d - 0.1 }); } // mesin diesel, desis rem angin
+  sendawa() { for (let i = 0; i < 5; i++) this.tone({ f: 118 - i * 7, f2: 82 - i * 4, type: 'sawtooth', g: 0.2, d: 0.07, at: i * 0.055 }); this.nz({ f: 420, f2: 240, q: 1.4, g: 0.16, d: 0.32, a: 0.03 }); }
   slap() { this.nz({ f: 2600, f2: 900, q: 1.1, g: 0.55, d: 0.07 }); this.tone({ f: 320, f2: 140, g: 0.2, d: 0.06 }); }
   coin() { for (let i = 0; i < 5; i++) this.tone({ f: 2100 + R() * 1400, g: 0.09, d: 0.15, at: i * 0.07 }); this.nz({ f: 4000, g: 0.16, d: 0.5, a: 0.1 }); }
   click() { this.tone({ f: 520, f2: 760, type: 'triangle', g: 0.14, d: 0.07 }); }
@@ -72,7 +78,7 @@ export class Audio {
 
   // ---------- musik perkenalan & RUSUH: riff pendek berbeda tiap karakter (nada skala, tempo, gaya drum)
   music(id) {
-    this.stopMusic(); if (!this.ready) return; const M = { rusuh: [168, 82, [0, 0, 3, 0, 0, 6, 5, 3], 'sawtooth', 'rock'], polisi: [108, 146, [0, 0, 4, 0, 5, 4, 2, 0], 'square', 'mars'], tentara: [116, 110, [0, 0, 0, 3, 0, 0, 5, 3], 'sawtooth', 'mars'], dokter: [138, 130, [0, 6, 1, 7, 0, 6, 8, 1], 'square', 'acak'], koruptor: [96, 98, [0, 3, 5, 3, 7, 5, 3, 2], 'triangle', 'santai'], bakso: [124, 147, [0, 2, 4, 7, 4, 2, 4, 0], 'triangle', 'dangdut'], nasgor: [132, 123, [0, 0, 3, 5, 0, 0, 6, 5], 'sawtooth', 'rock'], ketoprak: [104, 110, [0, 2, 7, 9, 7, 4, 2, 0], 'triangle', 'dangdut'], gorengan: [130, 165, [0, 4, 7, 4, 9, 7, 4, 2], 'square', 'dangdut'], gojek: [144, 110, [0, 0, 7, 0, 5, 0, 3, 5], 'sawtooth', 'rock'], pegawai: [150, 98, [0, 0, 1, 0, 0, 3, 1, 0], 'sawtooth', 'rock'], preman: [100, 92, [0, 0, 3, 0, 6, 5, 3, 0], 'sawtooth', 'rock'], parkir: [128, 139, [0, 4, 0, 4, 7, 4, 2, 0], 'square', 'dangdut'], kost: [92, 117, [0, 3, 7, 10, 7, 3, 5, 2], 'triangle', 'santai'], petani: [110, 131, [0, 2, 4, 7, 9, 7, 4, 2], 'triangle', 'dangdut'], sultan: [120, 104, [0, 4, 7, 11, 12, 11, 7, 4], 'square', 'santai'] }[id]; if (!M) return;
+    this.stopMusic(); if (!this.ready) return; const M = { rusuh: [168, 82, [0, 0, 3, 0, 0, 6, 5, 3], 'sawtooth', 'rock'], polisi: [108, 146, [0, 0, 4, 0, 5, 4, 2, 0], 'square', 'mars'], tentara: [116, 110, [0, 0, 0, 3, 0, 0, 5, 3], 'sawtooth', 'mars'], dokter: [138, 130, [0, 6, 1, 7, 0, 6, 8, 1], 'square', 'acak'], koruptor: [96, 98, [0, 3, 5, 3, 7, 5, 3, 2], 'triangle', 'santai'], koki: [126, 139, [0, 4, 5, 7, 9, 7, 5, 4], 'triangle', 'dangdut'], lori: [138, 110, [0, 3, 5, 7, 5, 3, 10, 7], 'square', 'dangdut'], bakso: [124, 147, [0, 2, 4, 7, 4, 2, 4, 0], 'triangle', 'dangdut'], nasgor: [132, 123, [0, 0, 3, 5, 0, 0, 6, 5], 'sawtooth', 'rock'], ketoprak: [104, 110, [0, 2, 7, 9, 7, 4, 2, 0], 'triangle', 'dangdut'], gorengan: [130, 165, [0, 4, 7, 4, 9, 7, 4, 2], 'square', 'dangdut'], gojek: [144, 110, [0, 0, 7, 0, 5, 0, 3, 5], 'sawtooth', 'rock'], pegawai: [150, 98, [0, 0, 1, 0, 0, 3, 1, 0], 'sawtooth', 'rock'], preman: [100, 92, [0, 0, 3, 0, 6, 5, 3, 0], 'sawtooth', 'rock'], parkir: [128, 139, [0, 4, 0, 4, 7, 4, 2, 0], 'square', 'dangdut'], kost: [92, 117, [0, 3, 7, 10, 7, 3, 5, 2], 'triangle', 'santai'], petani: [110, 131, [0, 2, 4, 7, 9, 7, 4, 2], 'triangle', 'dangdut'], sultan: [120, 104, [0, 4, 7, 11, 12, 11, 7, 4], 'square', 'santai'] }[id]; if (!M) return;
     const [bpm, root, seq, wave, drum] = M, c = this.ctx, bus = (this.mus = c.createGain()); bus.gain.value = 0.5; bus.connect(this.out); bus.connect(this.rev); const st = 60 / bpm / 2; let i = 0, t = c.currentTime + 0.05; const sc = (n) => root * 2 ** (n / 12);
     const tick = () => { while (t < c.currentTime + 0.25) { const at = t - c.currentTime, k = i % 8, n = seq[k]; this.tone({ f: sc(n), type: wave, g: 0.13, d: st * 1.7, at, dest: bus }); this.tone({ f: sc(n) / 2, type: 'sawtooth', g: 0.12, d: st * 1.5, at, dest: bus }); if (i % 16 >= 8 || drum === 'dangdut') this.tone({ f: sc(n + 12 + (k % 3 === 2 ? 7 : 0)), type: wave, g: 0.06, d: st, at, dest: bus }); if (drum === 'rock' || drum === 'acak') this.tone({ f: sc(n + 7), type: 'sawtooth', g: 0.08, d: st * 1.3, at, dest: bus });
       const kick = { mars: k % 2 === 0, rock: k % 4 === 0 || k === 5, dangdut: k === 0 || k === 3 || k === 6, santai: k === 0 || k === 5, acak: R() < 0.5 }[drum], snare = { mars: true, rock: k % 4 === 2, dangdut: k === 2 || k === 7, santai: k === 4, acak: k % 4 === 2 }[drum]; if (kick) this.tone({ f: 130, f2: 42, g: 0.5, d: 0.18, at, dest: bus }); if (snare) this.nzTo(bus, 1800, drum === 'mars' ? 0.09 + (k % 4 === 0) * 0.12 : 0.26, 0.1, at); if (drum === 'dangdut') this.tone({ f: k % 2 ? 330 : 230, f2: k % 2 ? 300 : 320, g: 0.16, d: 0.12, at: at + st / 2, dest: bus }); this.nzTo(bus, 7500, 0.07, 0.035, at); t += st; i++; } };

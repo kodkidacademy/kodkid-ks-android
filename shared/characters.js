@@ -59,7 +59,16 @@ export const CHARS = [
   { id: 'sultan', name: 'Den Cuan', role: 'Anak Sultan', hp: 96, power: 0.96, speed: 1.08, color: '#d4af37',
     body: { h: 1.76, fat: 0.5, muscle: -0.15, shoulder: 0.95, hipW: 1.1 },
     special: 'Mobil Sport Papa', desc: 'Naik mobil sport, ngebut menabrak siapa pun di jalurnya.',
-    moves: ['german', 'cutter', 'suplex'], gait: { wide: 0.02, sway: 1.3, bounce: 1.0, lean: -6, arms: 0.9 } },
+    moves: ['german', 'cutter', 'suplex'], gait: { wide: 0.02, sway: 1.3, bounce: 1.0, lean: -6, arms: 0.9 } },
+  // karakter rahasia Adventure: hanya bisa dipakai setelah levelnya dimenangkan, tidak pernah ikut undian bot dan kiper
+  { id: 'koki', name: 'Kang Masak', role: 'Juru Masak Dapur Gizi', hp: 108, power: 1.04, speed: 1.0, color: '#1d8a4a', rahasia: 1,
+    body: { h: 1.72, fat: 0.62, muscle: 0.3, shoulder: 1.05, hipW: 1.06 },
+    special: 'Panci Raksasa', desc: 'Panci raksasa jatuh menutup kepala lawan, digetok sampai sempoyongan.',
+    moves: ['slam', 'german', 'pile'], gait: { wide: 0.04, sway: 1.5, bounce: 1.2, lean: -3, arms: 0.9 } },
+  { id: 'lori', name: 'Bang Lori', role: 'Sopir Truk Dapur Gizi', hp: 115, power: 1.1, speed: 0.95, color: '#c8352b', rahasia: 1,
+    body: { h: 1.8, fat: 0.5, muscle: 0.8, shoulder: 1.15, hipW: 1.06 },
+    special: 'Lori Ngebut', desc: 'Naik lori Dapur Gizi, ngebut menabrak siapa pun di jalurnya.',
+    moves: ['pile', 'slam', 'suplex'], gait: { wide: 0.05, sway: 1.6, bounce: 0.9, lean: -4, arms: 1.2 } },
 ];
 export const CHAR = Object.fromEntries(CHARS.map((c) => [c.id, c]));
 // Tempelan teks di baju (atlas digambar client). [teks, warna teks, warna latar|null, warna garis|null]
@@ -79,4 +88,6 @@ export const DECALS = {
   kost: [['KOST', '#f2f2ee', null, '#23304f'], ['SUPER HEMAT', '#f2c230', null, null]],
   petani: [['TANI JAYA', '#2b3a12', null, null]],
   sultan: [['CUAN', '#d4af37', null, '#1a1a1a']],
+  koki: [['DAPUR GIZI', '#ffffff', null, '#0f5a2e']],
+  lori: [['BANG LORI', '#ffd23c', null, '#1a1210']],
 };

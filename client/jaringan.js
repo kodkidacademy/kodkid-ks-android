@@ -44,9 +44,9 @@ function jaga(daftar, sepi) {
 
 // Tuan rumah: menjalankan Room dan melayani tamu. kode null = Lawan Bot, sepenuhnya di perangkat ini.
 class Host {
-  constructor({ kode, nama, server, pesan, ip }) {
-    Object.assign(this, { server, ip }); this.tamu = new Map(); this.aku = { name: nama, send: (o) => { const m = JSON.parse(JSON.stringify(o)); queueMicrotask(() => { if (!this.mati) pesan(m); }); } };
-    this.room = new Room({ code: kode, onMain: () => { server({ t: 'main' }); this.detak ??= pewaktu(16, () => { if (this.room.sim) this.room.tick(); else { this.detak?.(); this.detak = null; } }); }, onSkor: (m, rows) => server({ t: 'skor', m, rows }, true) });
+  constructor({ kode, nama, medali, server, pesan, ip }) {
+    Object.assign(this, { server, ip }); this.tamu = new Map(); this.aku = { name: nama, medali, send: (o) => { const m = JSON.parse(JSON.stringify(o)); queueMicrotask(() => { if (!this.mati) pesan(m); }); } };
+    this.room = new Room({ code: kode, onMain: () => { this.tercatat = !this.room.cfg.lv && server(kode ? { t: 'main' } : { t: 'main', bot: this.room.cfg.level }); this.detak ??= pewaktu(16, () => { if (this.room.sim) this.room.tick(); else { this.detak?.(); this.detak = null; } }); }, onSkor: (m, rows) => { if (!this.room.cfg.lv) server({ t: 'skor', m, rows }, true); } /* Adventure belum dicatat di server */ });
     this.berhenti = jaga(() => [...this.tamu.values()].map((c) => c.jalur));
   }
   perintah(c, m) {
@@ -57,9 +57,9 @@ class Host {
       case 'leave': if (!tuan) c.jalur.tutup(); break;
     }
   }
-  sambut({ id, name }) {
+  sambut({ id, name, medali }) {
     const r = this.room; this.tamu.get(id)?.jalur.tutup(); const alasan = r.sim ? 'main' : r.humans().length + [...this.tamu.values()].filter((c) => !c.masuk).length >= 6 ? 'penuh' : null; if (alasan) return this.server({ t: 'tolak', to: id, k: alasan });
-    const c = { id, name, masuk: false, send: (o) => c.jalur.kirim(o, o.t === 's') }; this.tamu.set(id, c);
+    const c = { id, name, medali, masuk: false, send: (o) => c.jalur.kirim(o, o.t === 's') }; this.tamu.set(id, c);
     c.jalur = new Jalur({ ip: this.ip, sinyal: (d) => this.server({ t: 'rtc', to: id, d }), pesan: (m) => this.perintah(c, m), tutup: () => { if (this.tamu.get(id) === c) this.tamu.delete(id); r.remove(c); this.server({ t: 'lepas', to: id }); } }); c.jalur.tawar();
   }
   sinyal(from, d) { this.tamu.get(from)?.jalur.terima(d); }
@@ -82,14 +82,17 @@ async function panaskan() { try { const pc = new RTCPeerConnection(); pc.createD
 
 export class Net {
   // pesan(m): pesan untuk tampilan, bentuknya sama untuk tuan rumah maupun tamu; status(tersambung) = koneksi ke server pusat
-  constructor({ url, token, nama, ip, pesan, status, toast }) { Object.assign(this, { url, token, nama, ip, status, toast, tampil: pesan }); this.coba = 0; this.q = 0; this.n = 0; this.tunda = []; addEventListener('pagehide', () => this.tutup(false)); setTimeout(panaskan, 1200); this.sambung(); }
+  constructor({ url, token, app, nama, ip, pesan, status, toast }) { Object.assign(this, { url, token, app, medali: [], nama, ip, status, toast, tampil: pesan }); this.coba = 0; this.q = 0; this.n = 0; this.tunda = []; addEventListener('pagehide', () => this.tutup(false)); setTimeout(panaskan, 1200); this.sambung();
+    const kembali = () => { if (document.visibilityState === 'visible' && this.nama()) this.pastikan(); }; addEventListener('online', kembali); document.addEventListener('visibilitychange', kembali); // jaringan berganti atau aplikasi dibuka lagi
+  }
   sambung() {
     const ws = (this.ws = new WebSocket(this.url));
     ws.onopen = () => { this.coba = 0; this.status(true); if (this.nama()) this.halo(); };
-    ws.onclose = (e) => { this.masuk = false; this.status(false); if (this.menunggu) { this.menunggu = null; this.toast('Koneksi ke server terputus.'); } if (e.code === 4001) return this.toast('Nama ini dibuka di tab lain.'); setTimeout(() => this.sambung(), Math.min(15000, 600 * 2 ** this.coba++) * (0.75 + Math.random() / 2)); };
+    ws.onclose = (e) => { this.masuk = false; this.status(false); if (this.menunggu) { this.menunggu = null; this.toast('Koneksi ke server terputus.'); } if (e.code === 4001) return this.toast('Nama ini dibuka di tab lain.'); this.ulang = setTimeout(() => this.sambung(), Math.min(15000, 600 * 2 ** this.coba++) * (0.75 + Math.random() / 2)); };
     ws.onmessage = async (e) => {
       let m; try { m = JSON.parse(e.data); } catch { return; } const h = this.host; switch (m.t) {
-        case 'me': this.masuk = true; for (const o of this.tunda.splice(0)) this.server(o); if (h?.room.code) this.server({ t: 'buka', code: h.room.code }); this.tampil(m); break;
+        case 'me': this.masuk = true; this.punya(m.medali); for (const o of this.tunda.splice(0)) this.server(o); if (h?.room.code) this.server({ t: 'buka', code: h.room.code }); this.tampil(m); this.jawab?.(m); break;
+        case 'medali': if (m.medali) this.punya(m.medali); this.tampil(m); break;
         case 'kode': if (h?.room.code) { if (h.room.code !== m.code) { h.room.code = m.code; h.room.sync(); } } else if (this.menunggu?.t === 'create') { const { char, ...cfg } = this.menunggu; this.menunggu = null; this.tutup(false); this.host = this.buatHost(m.code); this.host.room.config(cfg); this.host.room.add(this.host.aku, char); } break;
         case 'masuk': if (this.menunggu?.t === 'join') { const { char } = this.menunggu; this.menunggu = null; this.tutup(false); this.n = 0; this.tamu = new Tamu({ id: m.host, char, ip: this.alamat, server: (o) => this.server(o), pesan: (q) => this.pesan(q), sepi: (ms) => { if (ms > 3000 && this.main) this.toast('Menunggu tuan rumah…'); } }); } break;
         case 'tamu': h?.sambut(m); break; case 'pergi': h?.pergi(m); break;
@@ -99,9 +102,25 @@ export class Net {
       }
     };
   }
-  halo() { return this.server({ t: 'hello', name: this.nama(), token: this.token }); }
-  buatHost(kode) { return new Host({ kode, nama: this.nama(), ip: this.alamat, server: (o, penting) => this.server(o, penting), pesan: (q) => this.pesan(q) }); }
-  server(o, penting) { if (this.ws.readyState === 1 && (this.masuk || o.t === 'hello')) { this.ws.send(JSON.stringify(o)); return true; } if (penting) this.tunda.push(o); return false; }
+  halo() { return this.server({ t: 'hello', name: this.nama(), token: this.token, app: this.app }); }
+  punya(d) { this.medali = d ?? []; const h = this.host; if (h) { h.aku.medali = this.medali; if (!h.room.sim) h.room.sync(); } }
+  // Buang sambungan lama dan buat yang baru sekarang juga. Saat internet HP mati atau berpindah jaringan, sambungan lama sering tetap tampak terbuka padahal sudah mati.
+  baru() { const w = this.ws; w.onopen = w.onclose = w.onmessage = null; try { w.close(); } catch { /* sudah tertutup */ } clearTimeout(this.ulang); this.coba = 0; this.masuk = false; this.status(false); if (this.menunggu) { this.menunggu = null; this.toast('Koneksi ke server terputus.'); } this.sambung(); }
+  // Pastikan server benar-benar menjawab: menyapa, dan kalau diam atau tertutup, ganti sambungannya. Hasil: pesan 'me', atau null setelah batas waktu.
+  pastikan(batas = 14000) {
+    return (this.periksa ??= new Promise((r) => {
+      const mulai = performance.now(); let ws = null, sejak = mulai, sapa = false, i = 0; const usai = (m) => { clearInterval(i); this.periksa = this.jawab = null; r(m); }; this.jawab = usai;
+      const cek = () => {
+        const now = performance.now(); if (now - mulai > batas) return usai(null); if (this.ws !== ws) { ws = this.ws; sejak = now; sapa = false; }
+        if (ws.readyState === 1 && !sapa) { sapa = true; sejak = now; this.halo(); } else if (ws.readyState >= 2 ? now - sejak > 700 || now - mulai < 50 : now - sejak > (sapa ? 3500 : 5000)) this.baru();
+      }; i = setInterval(cek, 100); cek();
+    }));
+  }
+  buatHost(kode) { return new Host({ kode, nama: this.nama(), medali: this.medali, ip: this.alamat, server: (o, penting) => this.server(o, penting), pesan: (q) => this.pesan(q) }); }
+  server(o, penting) {
+    if (penting) { this.tunda.push(o); this.pastikan(); return true; } // skor: dikirim setelah server terbukti menjawab, supaya tidak hilang di sambungan mati
+    if (this.ws.readyState === 1 && (this.masuk || o.t === 'hello')) { this.ws.send(JSON.stringify(o)); return true; } return false;
+  }
   // Pesan dari room (sendiri atau tuan rumah). Snapshot lama dibuang; event dari paket yang hilang disusulkan.
   pesan(m) {
     if (m.t === 'go') { this.n = 0; this.main = true; } if (m.t === 'end') this.main = false; if (m.t === 'out') this.tutup();
@@ -111,7 +130,7 @@ export class Net {
   async send(o) {
     switch (o.t) {
       case 'hello': if (!this.halo()) this.toast('Belum tersambung ke server. Coba lagi sebentar.'); return;
-      case 'quick': { this.tutup(); const h = (this.host = this.buatHost(null)); h.room.config(o); h.room.add(h.aku, o.char); h.room.start(); return; }
+      case 'quick': { this.tutup(); const h = (this.host = this.buatHost(null)); h.room.config(o); if (o.lv) h.room.petualangan(o.lv); h.room.add(h.aku, o.char); h.room.start(); return; }
       case 'create': case 'join': this.alamat = (await this.ip?.()) ?? []; this.menunggu = o; if (o.t === 'join') this.toast('Menyambung ke tuan rumah…'); if (!this.server(o.t === 'create' ? { t: 'buka' } : { t: 'join', code: o.code })) { this.menunggu = null; this.toast('Belum tersambung ke server. Coba lagi sebentar.'); } return;
       case 'leave': this.pesan({ t: 'out' }); return;
       default: if (this.host) this.host.perintah(this.host.aku, o); else this.tamu?.jalur.kirim(o);

@@ -34,12 +34,21 @@ export function mirror(p) { // cermin kiri-kanan
 
 const perp = (v, d) => { const p = sub(v, mul(d, dot(v, d))), l = len(p); return l > 1e-4 ? mul(p, 1 / l) : null; };
 const ikut = (a, b, v) => { const n = cross(a, b), l = len(n); return l < 1e-4 ? v : qrot(qaxis(mul(n, 1 / l), Math.atan2(l, dot(a, b))), v); }; // putar v seperti a menjadi b
-const limb = (root, target, pole, a, b) => { // IK dua tulang; pole = arah sendi tengah menonjol
+const limb = (root, target, pole, a, b, dmin = 0.04) => { // IK dua tulang; pole = arah sendi tengah menonjol
   let v = sub(target, root), d = len(v); if (d < 1e-4) { v = [0, -1, 0]; d = 1e-4; }
-  const dir = mul(v, 1 / d); d = clamp(d, Math.abs(a - b) + 0.04, (a + b) * 0.9985);
+  const dir = mul(v, 1 / d); d = clamp(d, Math.abs(a - b) + dmin, (a + b) * 0.9985);
   const pp = perp(pole, dir) || perp([0, 0, 1], dir) || [1, 0, 0], c = clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1), s = Math.sqrt(1 - c * c);
   const u = add(mul(dir, c), mul(pp, s)), mid = add(root, mul(u, a)), end = add(root, mul(dir, d)), w = mul(sub(end, mid), 1 / b);
   return { u, w, mid, end, pp: perp(pp, u) || pp, flex: Math.acos(clamp(dot(u, w), -1, 1)) };
+};
+
+// batas pergelangan kaki terhadap betis (radian): puntir, jinjit, tekuk ke atas, miring. Mendekati batas geraknya melunak, tidak berhenti mendadak.
+const PUNTIR = 0.7, JINJIT = 1.25, TEKUK = 0.7, MIRING = 0.45;
+const lunak = (v, m) => { const a = Math.abs(v), k = m * 0.7; return a <= k ? v : Math.sign(v) * (k + (m - k) * Math.tanh((a - k) / (m - k))); };
+const sendiKaki = (q) => { // [rotasi yang mungkin, kelebihan tekuk ke atas yang dibuang]
+  if (q[3] < 0) q = q.map((v) => -v); const l = Math.hypot(q[1], q[3]) || 1, tw = 2 * Math.atan2(q[1] / l, q[3] / l), sw = qmul(q, qy(-tw)), n = Math.hypot(sw[0], sw[2]), a = 2 * Math.atan2(n, sw[3]), k = n > 1e-5 ? a / n : 2;
+  const px = sw[0] * k, pz = sw[2] * k, x = px > 0 ? lunak(px, JINJIT) : lunak(px, TEKUK), z = lunak(pz, MIRING), m = Math.hypot(x, z);
+  return [qmul(m > 1e-5 ? qaxis([x / m, 0, z / m], m) : [0, 0, 0, 1], qy(lunak(tw, PUNTIR))), Math.max(0, x - px)];
 };
 
 // hasil: lq (rotasi lokal), wp/wq (posisi & rotasi ruang root)
@@ -112,11 +121,18 @@ export function makeSolver(rig, tubuh) {
     }
     for (let k = 0; k < 2; k++) {
       const x = k ? -1 : 1, o = k ? 34 : 28, S = k ? 'L' : 'R', th = J['thigh' + S], sh = J['shin' + S], fo = J['foot' + S];
-      const r = add(wp[0], qrot(wq[0], rig.off[th])), t = [c[o] * x * s, c[o + 1] * s + rig.ankle, c[o + 2] * s], K = c[o + 3] * D2R;
-      const m = limb(r, t, qrot(wq[0], [Math.sin(K) * x, 0, Math.cos(K)]), rig.thigh, rig.shin), y = mul(m.u, -1);
-      setW(th, qbasis(cross(y, m.pp), y, m.pp));
-      lq[sh] = qx(m.flex); fk(sh);
-      const planted = qmul(qinv(wq[sh]), qmul(qy(c[o + 5] * x * D2R), qx(c[o + 4] * D2R))), ff = clamp(c[42], 0, 1);
+      const r = add(wp[0], qrot(wq[0], rig.off[th])), t = [c[o] * x * s, c[o + 1] * s + rig.ankle, c[o + 2] * s], K = c[o + 3] * D2R, ff = clamp(c[42], 0, 1), turun = qrot(wq[0], [0, -1, 0]);
+      const injak = qmul(qy(c[o + 5] * x * D2R), qx(c[o + 4] * D2R)), hadap = qrot(qinv(wq[0]), qrot(injak, [0, 0, 1])), dt = Math.hypot(hadap[0], hadap[2]);
+      // lutut menghadap depan panggul, ikut berbelok sebagian ke arah telapak, dan berputar bersama paha (jadi tidak terbalik saat kaki diangkat tinggi)
+      const belok = lunak((Math.atan2(hadap[0], hadap[2]) - K * x) * smooth((hadap[2] / (dt || 1) + 1) / 0.6) * smooth(dt / 0.6) * 0.5, 0.6) * (1 - ff), Z = K * x + belok, pole = qrot(wq[0], [Math.sin(Z), 0, Math.cos(Z)]);
+      let kaki = null;
+      for (let it = 0; it < 2; it++) {
+        const m = limb(r, t, ikut(turun, norm(sub(t, r)), pole), rig.thigh, rig.shin, 0.22 * s), y = mul(m.u, -1);
+        setW(th, qbasis(cross(y, m.pp), y, m.pp)); lq[sh] = qx(m.flex); fk(sh);
+        kaki = sendiKaki(qmul(qinv(wq[sh]), injak)); if (it || ff > 0.5 || kaki[1] < 0.02 || c[o + 1] > 0.05) break;
+        t[1] += 0.13 * s * Math.sin(Math.min(1.2, kaki[1])); // jongkok dalam: tumit terangkat, ujung kaki tetap di lantai
+      }
+      const planted = kaki[0];
       if (ff <= 0) lq[fo] = planted; else { const f = qx(0.5), d = f[0] * planted[0] + f[3] * planted[3] < 0 ? -1 : 1, q = planted.map((v, i) => v * d * (1 - ff) + f[i] * ff), l = Math.hypot(...q) || 1; lq[fo] = q.map((v) => v / l); }
       fk(fo);
     }

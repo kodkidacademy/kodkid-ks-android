@@ -22,7 +22,7 @@ export const HUKUMAN = 60;         // lama keluar lapangan akibat kartu merah (d
 export const RAWAN = 4.5;           // menjatuhkan lawan sedekat ini dari gawang sendiri tanpa kawan yang menutup = langsung merah
 export const JARAK_BEBAS = 2.8;    // jarak lawan saat tendangan bebas
 
-export const ARENAS = [['gedung', 'Gedung', 'Gedung Olahraga Kunuha'], ['gunung', 'Gunung', 'Lereng Gunung Sejuk'], ['pantai', 'Pantai', 'Pantai Kunuha']]; // [id, label menu, nama lengkap]
+export const ARENAS = [['gedung', 'Gedung', 'Gedung Olahraga Kunuha'], ['gunung', 'Gunung', 'Lereng Gunung Sejuk'], ['pantai', 'Pantai', 'Pantai Kunuha'], ['dapur', 'Dapur', 'Dapur Gizi', 1], ['parkiran', 'Parkiran', 'Parkiran Truk', 1]]; // [id, label menu, nama lengkap, 1 = rahasia (Adventure)]
 
 // ---------- gerakan bola: dur = lama, hit = saat bola lepas / kena
 export const SEPAK = { tembak: { dur: 0.52, hit: 0.2 }, oper: { dur: 0.36, hit: 0.12 }, lambung: { dur: 0.46, hit: 0.17 }, super: { dur: 0.95, hit: 0.5 } };
@@ -64,7 +64,7 @@ export const PAIRS = {
 export const SPECIALS = {
   polisi: { dur: 2.2 }, tentara: { dur: 1.9 }, dokter: { dur: 1.6 }, koruptor: { dur: 1.5 }, bakso: { dur: 1.8 },
   nasgor: { dur: 1.85 }, ketoprak: { dur: 1.75 }, gorengan: { dur: 1.4 }, gojek: { dur: 2.6 }, pegawai: { dur: 2.5 },
-  preman: { dur: 2.2 }, parkir: { dur: 2.3 }, kost: { dur: 1.9 }, petani: { dur: 1.9 }, sultan: { dur: 2.6 },
+  preman: { dur: 2.2 }, parkir: { dur: 2.3 }, kost: { dur: 1.9 }, petani: { dur: 1.9 }, sultan: { dur: 2.6 }, koki: { dur: 2.0 }, lori: { dur: 2.6 },
 };
 
 // big = dipukul dari atas dua tangan; uses = tahan berapa pukulan
@@ -76,4 +76,4 @@ export const ITEMS = {
 };
 
 // lama state yang waktunya tetap
-export const DUR = { hit: 0.42, heavy: 0.62, fall: 0.78, getup: 0.95, pick: 0.45, throw: 0.5, taunt: 2.0, miss: 0.5, kickout: 0.6, shove: 0.5, greed: 2.5, freeze: 1.7, kecoh: 0.85 };
+export const DUR = { hit: 0.42, heavy: 0.62, fall: 0.78, getup: 0.95, pick: 0.45, throw: 0.5, taunt: 2.0, miss: 0.5, kickout: 0.6, shove: 0.5, greed: 2.5, makan: 1.9, freeze: 1.7, kecoh: 0.85 };

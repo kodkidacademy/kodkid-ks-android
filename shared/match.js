@@ -13,8 +13,9 @@ const LEMPAR = ['kursi', 'panci', 'bambu', 'kursi', 'gas']; // barang yang dilem
 
 export class Match extends Fight {
   // players: 6 pemain lapangan (0-2 merah, 3-5 biru); keepers: 2 id karakter (selalu dimainkan bot)
-  constructor({ endless, time, level = 1, players, keepers, rnd = Math.random }) {
-    super(); this.endless = !!endless; this.rnd = rnd; this.limit = endless ? 0 : time; this.clock = this.limit; this.time = 0; this.main = 0; this.over = 0;
+  // target: banyak gol yang langsung mengakhiri pertandingan (Adventure), 0 = tidak dipakai; semangat: isi Bar Gaya bos per detik; ributan: jumlah RUSUH yang pasti terjadi
+  constructor({ endless, time, level = 1, target = 0, semangat = 0, ributan = 0, players, keepers, rnd = Math.random }) {
+    super(); this.endless = !!endless; this.target = target; this.semangat = semangat; this.ributan = ributan; this.rnd = rnd; this.limit = endless ? 0 : time; this.clock = this.limit; this.time = 0; this.main = 0; this.over = 0;
     this.phase = 'masuk'; this.pt = 0; this.ev = []; this.items = []; this.balls = []; this.puddles = []; this.nid = 1; this.result = null;
     this.sc = [0, 0]; this.emas = false; this.emasT = 0; this.call = null; this.armed = -1; this.con = 0; this.rusuhN = 0;
     this.f = [...players.map((p, i) => this.make(i, p, i < 3 ? 0 : 1)), ...keepers.map((k, t) => this.make(FIELD + t, { char: k, name: CHAR[k].name, bot: true, level }, t, true))];
@@ -24,20 +25,21 @@ export class Match extends Fight {
   make(i, p, team, gk = false) {
     const c = CHAR[p.char]; return { i, char: p.char, c, name: p.name, bot: !!p.bot, level: p.level ?? 1, pw: gk ? 0.85 : 1, team, gk, x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0,
       st: 'free', t: 0, mv: '', p: -1, role: 0, sq: 0, tp: 0, hp: c.hp, max: c.hp, sta: 100, met: 20, item: null, alive: true, inv: 0, face: 'u', combo: 0, comboT: 0, stun: 0, dur: 0,
-      fx: { burn: 0, conf: 0, slip: 0, pois: 0 }, lastHit: 9, done: {}, in: { x: 0, z: 0, run: false, block: false, a: false }, press: [], by: -1, cd: 0, gr: 0, sup: 0, sd: 1, lt: '', sv: -1, beat: 0, gasak: 0, siaga: 0, luncur: null, kuning: 0, out: 0,
+      fx: { burn: 0, conf: 0, slip: 0, pois: 0 }, lastHit: 9, done: {}, in: { x: 0, z: 0, run: false, block: false, a: false }, press: [], by: -1, cd: 0, gr: 0, sup: 0, sd: 1, lt: '', sv: -1, beat: 0, gasak: 0, siaga: 0, luncur: null, kuning: 0, out: 0, kny: 0,
       stat: { gol: 0, assist: 0, gaya: 0, tepis: 0, rebut: 0, dmg: 0, pins: 0, kos: 0, kuning: 0, merah: 0 } };
   }
   roster() { return this.f.map((f) => ({ char: f.char, name: f.name, bot: f.bot, team: f.team, max: f.max, gk: f.gk })); }
   susun() { this.lap = this.f.filter((f) => !(f.out > 0)); } // yang sedang boleh bermain (tidak kena kartu merah)
   dir(team) { return team ? -1 : 1; } // merah menyerang ke kanan (+x), biru ke kiri
   plan() { // kapan RUSUH muncul: acak, tapi tidak di awal dan tidak di detik-detik akhir
-    const R = this.rnd; if (this.endless) { this.next = [this.main + 45 + R() * 70]; return; }
+    const R = this.rnd; if (this.ributan) { const n = this.ributan, span = (this.limit * 0.72) / n; this.next = Array.from({ length: n }, (_, k) => this.limit * 0.14 + span * k + R() * span * 0.45); return; } if (this.target) { this.next = [32 + R() * 20, 110 + R() * 50]; return; } // pertandingan ber-target bisa selesai cepat: RUSUH dimajukan
+    if (this.endless) { this.next = [this.main + 45 + R() * 70]; return; }
     const n = this.limit <= 120 ? 1 : this.limit <= 180 ? 1 + (R() < 0.4) : this.limit <= 300 ? 1 + (R() < 0.6) : 2 + (R() < 0.5), span = (this.limit * 0.68) / n;
     this.next = Array.from({ length: n }, (_, k) => this.limit * 0.14 + span * k + R() * span * 0.8);
   }
 
   // ---------- posisi awal
-  place(f, x, z, yaw) { this.tele(f, x, z, yaw); f.in.x = f.in.z = 0; f.press.length = 0; f.cd = f.gr = 0; f.p = -1; f.y = 0; this.set(f, 'free'); }
+  place(f, x, z, yaw) { this.tele(f, x, z, yaw); f.in.x = f.in.z = 0; f.press.length = 0; f.cd = f.gr = f.kny = 0; f.p = -1; f.y = 0; this.set(f, 'free'); }
   lineup() { for (const f of this.f) { const d = this.dir(f.team), k = f.gk ? 3 : f.i % 3; this.place(f, -d * (1.1 + k * 1.15), 0.4, PI); } this.b.off = true; }
   kickoff(team) { // team = yang memulai; -1 = bola dijatuhkan di tengah
     this.phase = 'siap'; this.pt = 0; this.bangku(); const b = this.b; Object.assign(b, { x: 0, y: team < 0 ? 4.6 : BR, z: 0, vx: 0, vy: 0, vz: 0, own: -1, last: -1, as: -1, to: -1, sh: null, wall: 0, off: false, net: false, pas: false, mag: -1 }); b.id++; this.call = null;
@@ -63,7 +65,7 @@ export class Match extends Fight {
     if (this.phase === 'ricuh' && this.pt > T_RICUH) this.startFight();
     else if (this.phase === 'langgar') this.kartu();
     else if (this.phase === 'bubar' && this.pt > T_BUBAR) this.kickoff(-1);
-    else if (this.phase === 'gol' && this.pt > T_GOL) { if (!this.endless && (this.emas || this.clock <= 0) && this.sc[0] !== this.sc[1]) this.finish(); else this.kickoff(this.con); }
+    else if (this.phase === 'gol' && this.pt > T_GOL) { if (!this.endless && (this.emas || this.clock <= 0 || this.penuh()) && this.sc[0] !== this.sc[1]) this.finish(); else this.kickoff(this.con); }
   }
   tickClock(dt) {
     this.main += dt; for (const f of this.f) if (f.out > 0 && (f.out -= dt) <= 0) this.kembali(f);
@@ -72,8 +74,9 @@ export class Match extends Fight {
     this.clock = Math.max(0, this.clock - dt); if (this.clock > 0) return; if (this.b.sh && (this.over += dt) < 1.6) return; // biarkan tembakan terakhir selesai
     if (this.sc[0] === this.sc[1]) { this.emas = true; this.emit('emas'); this.emit('peluit', 2); } else this.finish();
   }
+  penuh() { return this.target > 0 && Math.max(...this.sc) >= this.target; }
   finish() {
-    if (this.phase === 'end') return; this.phase = 'end'; this.pt = 0; const w = this.sc[0] > this.sc[1] ? 0 : 1; this.result = { team: w, how: this.emas ? 'GOL EMAS' : 'WAKTU HABIS' };
+    if (this.phase === 'end') return; this.phase = 'end'; this.pt = 0; const w = this.sc[0] > this.sc[1] ? 0 : 1; this.result = { team: w, how: this.emas ? 'GOL EMAS' : this.penuh() ? 'TARGET GOL' : 'WAKTU HABIS' };
     for (const f of this.f) { f.vx = f.vz = 0; f.press.length = 0; if (!LAID.has(f.st) && !f.out) { if (f.team === w) f.yaw = PI; this.set(f, f.team === w ? 'win' : 'sedih'); } } if (this.b.own >= 0) this.lepas(); this.emit('peluit', 3); this.emit('menang', w);
   }
   stepFight(dt) {
@@ -116,7 +119,7 @@ export class Match extends Fight {
   }
   startFight() {
     this.phase = 'fight'; this.pt = 0; const bersih = () => ({ burn: 0, conf: 0, slip: 0, pois: 0 });
-    for (const f of this.f) { f.hp = f.max * 0.6; f.met = RUSUH_METER; f.sta = 100; f.stun = 0; f.fx = bersih(); f.dmg0 = f.stat.dmg; f.press.length = 0; f.ai = null; if (f.out > 0) this.place(f, f.x, HW - 0.45, PI); /* kartu merah tidak berlaku saat RUSUH: ikut turun */ if (!LAID.has(f.st)) this.set(f, 'free'); } this.emit('rusuh');
+    for (const f of this.f) { f.hp = f.max * 0.6; f.kny = 0; f.met = RUSUH_METER; f.sta = 100; f.stun = 0; f.fx = bersih(); f.dmg0 = f.stat.dmg; f.press.length = 0; f.ai = null; if (f.out > 0) this.place(f, f.x, HW - 0.45, PI); /* kartu merah tidak berlaku saat RUSUH: ikut turun */ if (!LAID.has(f.st)) this.set(f, 'free'); } this.emit('rusuh');
     LEMPAR.forEach((type, k) => { const x = -6 + k * 3 + this.rnd() * 1.5; this.items.push({ id: this.nid++, type, x, y: 2.6 + this.rnd(), z: HW - 0.5, yaw: this.rnd() * 6, st: 'air', by: -1, own: -1, uses: ITEMS[type].uses, vx: this.rnd() - 0.5, vy: 3, vz: -2.5 - this.rnd() * 4, t: 0 }); });
   }
   bubar() {
@@ -130,7 +133,7 @@ export class Match extends Fight {
 
   // ---------- satu pemain saat sepak bola
   tickMain(f, dt) {
-    f.t += dt; f.inv = Math.max(0, f.inv - dt); f.lastHit += dt; f.cd -= dt; f.gr -= dt; f.sup = Math.max(0, f.sup - dt); f.fx.conf = Math.max(0, f.fx.conf - dt); f.fx.slip = f.fx.burn = f.fx.pois = 0; f.hp = f.max;
+    f.t += dt; f.inv = Math.max(0, f.inv - dt); f.lastHit += dt; f.cd -= dt; f.gr -= dt; f.sup = Math.max(0, f.sup - dt); f.kny = Math.max(0, f.kny - dt); if (f.i === 3 && this.semangat && this.phase === 'main') f.met = Math.min(100, f.met + this.semangat * dt); f.fx.conf = Math.max(0, f.fx.conf - dt); f.fx.slip = f.fx.burn = f.fx.pois = 0; f.hp = f.max;
     const run = f.st === 'free' && (f.in.run || f.kejar) && Math.hypot(f.vx, f.vz) > 3; f.sta = clamp(f.sta + (run ? -10 : 14) * dt, 0, 100);
     const play = this.phase === 'main', press = play ? f.press.splice(0) : ((f.press.length = 0), []);
     const h = this['k_' + (!f.gk ? f.st : { free: 'kiper', rebut: 'gkrebut', sleding: 'gksleding' }[f.st] ?? f.st)] || this['st_' + f.st]; if (h) h.call(this, f, dt, press, play);
@@ -168,7 +171,7 @@ export class Match extends Fight {
     const b = this.b, has = b.own === f.i, [ix, iz, il] = play ? this.input(f) : [0, 0, 0], tuju = play && !has ? this.arah(f) : null; let mx = ix, mz = iz, ml = il;
     if (tuju) { const dx = tuju.x - f.x, dz = tuju.z - f.z, l = Math.hypot(dx, dz); ml = l < 0.08 ? 0 : Math.min(1, l / 0.45); mx = l ? (dx / l) * ml : 0; mz = l ? (dz / l) * ml : 0; f.kejar = l > 0.6; } else f.kejar = false;
     const jaga = play && f.in.block && !has && !tuju, run = (tuju ? f.kejar && (f.sta > 3 || b.own < 0) : f.in.run && f.sta > 3) && ml > 0.5 && !jaga;
-    const sp = (jaga ? 2.3 : run ? (has ? 4.75 : 5.1) : has ? 3.1 : 3.4) * (1 + (f.c.speed - 1) * 0.75) * ml, k = 1 - Math.exp(-(run ? 6.5 : 9) * dt); f.vx += ((ml > 0.01 ? mx / ml : 0) * sp - f.vx) * k; f.vz += ((ml > 0.01 ? mz / ml : 0) * sp - f.vz) * k;
+    const sp = (jaga ? 2.3 : run ? (has ? 4.75 : 5.1) : has ? 3.1 : 3.4) * (1 + (f.c.speed - 1) * 0.75) * (f.kny > 0 ? 0.55 : 1) * ml, k = 1 - Math.exp(-(run ? 6.5 : 9) * dt); f.vx += ((ml > 0.01 ? mx / ml : 0) * sp - f.vx) * k; f.vz += ((ml > 0.01 ? mz / ml : 0) * sp - f.vz) * k;
     let want = null; if (jaga || (ml < 0.4 && tuju) || (ml < 0.15 && !has && !b.off)) want = Math.atan2(b.x - f.x, b.z - f.z); else if (ml > 0.15) want = Math.atan2(mx, mz); if (want !== null) f.yaw += clamp(angDiff(want, f.yaw), -11 * dt, 11 * dt);
     f.x += f.vx * dt; f.z += f.vz * dt; this.bounds(f); if (!play) return;
     if (!has && f.in.a && this.otomatis(f, ix, iz)) return;
@@ -299,6 +302,7 @@ export class Match extends Fight {
   kena(a, o, eff) { // reaksi lawan terhadap gaya spesial
     const ang = Math.atan2(o.x - a.x, o.z - a.z); o.vx = o.vz = 0; o.y = 0;
     if (eff === 'beku') this.set(o, 'freeze', '', 1.9); else if (eff === 'bingung') { o.fx.conf = 3.4; this.set(o, 'dizzy', '', 1.5); } else if (eff === 'suap') this.set(o, 'greed', '', 2.3);
+    else if (eff === 'kenyang') { if (this.b.own === o.i) this.lepas(); o.yaw = ang + PI; this.set(o, 'makan', '', DUR.makan); this.emit('ompreng', o.i, a.i); }
     else if (eff === 'mundur') { this.set(o, 'mundur', '', 1.7); o.vx = Math.sin(ang) * 4.2; o.vz = Math.cos(ang) * 4.2; o.yaw = ang + PI; o.pk = a.i; o.md = 0; }
     else if (eff === 'palak') { const m = Math.min(o.met, 35); o.met -= m; a.gasak += m * 0.6; this.set(o, 'freeze', '', 1.7); this.emit('palak', o.i, a.i, Math.round(m)); } else this.knock(o, ang, eff === 'licin' ? 1.8 : 3.4, false);
   }
@@ -428,7 +432,7 @@ export class Match extends Fight {
     const r = (v) => Math.round(v * 1000) / 1000, b = this.b, fight = this.phase === 'fight';
     return { T: r(this.clock), t: r(this.time), ph: this.phase, pt: r(this.pt), sc: this.sc, em: this.emas ? 1 : 0, rt: fight ? Math.max(0, Math.ceil(T_RUSUH - this.pt)) : 0,
       f: this.f.map((f) => [r(f.x), r(f.y), r(f.z), r(f.yaw), r(f.vx), r(f.vz), f.st, r(f.t), f.mv, f.p, f.sq, f.tp, r(Math.max(0, f.hp)), Math.round(f.sta), Math.round(f.met), f.item ? f.item.id : 0, f.face, f.sd,
-        (f.fx.burn > 0 ? 1 : 0) | (f.fx.conf > 0 ? 2 : 0) | 4 | (f.inv > 0 ? 8 : 0) | (f.fx.pois > 0 ? 16 : 0) | (f.sup > 0 ? 32 : 0) | (f.in.block && !fight ? 64 : 0) | (f.spk && f.st === 'gktepis' ? 128 : 0), f.st === 'pinned' ? r(Math.min(1, f.kick / f.need)) : 0, r(f.stat.dmg), f.stat.gol, Math.round(f.stat.gaya), f.kuning, Math.ceil(f.out)]),
+        (f.fx.burn > 0 ? 1 : 0) | (f.fx.conf > 0 ? 2 : 0) | 4 | (f.inv > 0 ? 8 : 0) | (f.fx.pois > 0 ? 16 : 0) | (f.sup > 0 ? 32 : 0) | (f.in.block && !fight ? 64 : 0) | (f.spk && f.st === 'gktepis' ? 128 : 0) | (f.kny > 0 ? 256 : 0), f.st === 'pinned' ? r(Math.min(1, f.kick / f.need)) : 0, r(f.stat.dmg), f.stat.gol, Math.round(f.stat.gaya), f.kuning, Math.ceil(f.out)]),
       b: [r(b.x), r(b.y), r(b.z), b.own, r(b.vx), r(b.vy), r(b.vz), (b.sh?.sup ? 1 : 0) | (b.sh?.acro ? 2 : 0) | (b.off ? 4 : 0), b.sh ? b.sh.by : -1],
       it: this.items.map((i) => [i.id, i.type, r(i.x), r(i.y), r(i.z), r(i.yaw), i.st === 'held' ? i.by : -1, i.st === 'air' ? 1 : 0]),
       bl: this.balls.map((q) => [q.id, r(q.x), r(q.y), r(q.z), 'bola', r(q.yaw)]), p: this.puddles.map((p) => [p.id, r(p.x), 0, r(p.z), p.r, r(p.t)]), e: this.ev.map((e) => e.map((v) => (typeof v === 'number' ? r(v) : v))) };
