@@ -16,7 +16,7 @@ android {
         applicationId "com.kodkid.kunuhastreetsoccer"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 2
+        versionCode 3
         versionName "1.1.0"
         manifestPlaceholders = [cleartext: (project.findProperty("cleartext") ?: "false")] // hanya untuk server uji http://, diisi tools/app.js
         aaptOptions {
@@ -42,7 +42,7 @@ android {
         release {
             buildConfigField 'String', 'UNIT_IKLAN', '"ca-app-pub-3002814885652371/2829576682"'
             if (berkasKunci.exists()) signingConfig signingConfigs.rilis
-            minifyEnabled true
+            minifyEnabled false // jangan dinyalakan: R8 membuang konstruktor WorkDatabase_Impl (dipakai AdMob), aplikasi langsung mati saat dibuka
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }

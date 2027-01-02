@@ -1,0 +1,13 @@
+# paket npm: pasang lagi dengan "npm install"
+node_modules/
+
+# rahasia: jangan pernah masuk Git (contohnya ada di .env.example)
+.env
+*.jks
+*.keystore
+kunci.properties
+
+# berkas sementara
+*.log
+.DS_Store
+Thumbs.db
